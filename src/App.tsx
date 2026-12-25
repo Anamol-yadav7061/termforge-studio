@@ -25,6 +25,7 @@ import { ThemeGrid } from './components/ThemeGrid';
 import { RepoExplorer } from './components/RepoExplorer';
 import { ProfileReadmeBuilder } from './components/ProfileReadmeBuilder';
 import { PictureStudioCard } from './components/PictureStudioCard';
+import { HowItWorksSection } from './components/HowItWorksSection';
 import { ScrollReveal } from './components/ScrollReveal';
 import {
   AboutSection,
@@ -559,6 +560,10 @@ export default function App() {
 
             {studioTab === 'readme' && <ProfileReadmeBuilder />}
           </section>
+        </ScrollReveal>
+
+        <ScrollReveal delayMs={70}>
+          <HowItWorksSection lang={lang} onSetLang={setLang} />
         </ScrollReveal>
 
         <ScrollReveal delayMs={80}>

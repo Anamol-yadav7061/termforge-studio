@@ -5,8 +5,15 @@
 <br />
 
 <div align="center">
-  <strong>TermForge Studio</strong> — <strong>अनमोल कुमार यादव (Anmol Kumar Yadav)</strong> द्वारा निर्मित एक आधुनिक, शुद्ध हिन्दी व इंग्लिश सपोर्ट वाला <strong>क्रॉस-प्लेटफ़ॉर्म टर्मिनल व पिक्चर कस्टमाइज़ेशन स्टूडियो</strong>।<br />
-  अपनी PNG/JPG फ़ोटो अपलोड करें या सीधे स्क्रीन पर ड्राइंग बनाएँ, उसे <code>#</code> या <strong>रंगीन TrueColor ANSI ASCII आर्ट</strong> में बदलें, और सीधे <strong><code>.sh</code></strong> या <strong><code>.py</code></strong> फ़ाइल डाउनलोड करके Termux, Linux, Kali, Windows या macOS पर चलाएँ!
+  <strong>Language / भाषा चुनें:</strong>&nbsp;
+  <strong>English</strong> &nbsp;·&nbsp; <a href="./README.hi.md">हिन्दी (Hindi)</a>
+</div>
+
+<br />
+
+<div align="center">
+  <strong>TermForge Studio</strong> — A modern bilingual (English &amp; Hindi) <strong>cross-platform terminal &amp; picture customization studio</strong> built by <strong>Anmol Kumar Yadav</strong>.<br />
+  Upload any PNG/JPG photo or draw directly on the built-in canvas, convert it into <code>#</code> or <strong>24-bit TrueColor ANSI ASCII art</strong>, and download ready-to-run <strong><code>.sh</code></strong> or <strong><code>.py</code></strong> scripts directly for Termux, Linux, Kali Linux, Windows, and macOS.
 </div>
 
 <br />
@@ -17,14 +24,14 @@
   </a>
   <img src="https://img.shields.io/badge/OS-Termux%20%7C%20Linux%20%7C%20Kali%20%7C%20Windows%20%7C%20macOS-10b981?style=flat-square" alt="Supported OS" />
   <img src="https://img.shields.io/badge/Exports-.sh%20%7C%20.py%20%7C%20.cpp%20%7C%20.ps1%20%7C%20.zip-60a5fa?style=flat-square" alt="Export Formats" />
-  <img src="https://img.shields.io/badge/Language-%E0%A4%B9%E0%A4%BF%E0%A4%A8%E0%A5%8D%E0%A4%A6%E0%A5%80%20%7C%20English-22ff66?style=flat-square" alt="Language" />
+  <img src="https://img.shields.io/badge/Languages-English%20%7C%20%E0%A4%B9%E0%A4%BF%E0%A4%A8%E0%A5%8D%E0%A4%A6%E0%A5%80-22ff66?style=flat-square" alt="Languages" />
 </div>
 
 ---
 
-## 🎬 एनिमेटेड डेमो (यह कैसे काम करता है?)
+## Animated Walkthrough (How It Works)
 
-नीचे दिया गया 20-सेकंड का लूपिंग एनीमेशन दिखाता है कि **TermForge Studio** कैसे चरण-दर-चरण काम करता है — मोड चुनने से लेकर ड्रॉइंग/फ़ोटो अपलोड, रंगीन ASCII रूपांतरण, थीम सेलेक्शन और सीधे `.sh` / `.py` डाउनलोड तक:
+This 20-second looping animation walks through every step — choosing your language and theme mode, uploading a photo or drawing on the canvas, converting it into TrueColor or `#` ASCII art, picking from 18 themes across 5 OS platforms, and running your direct `.sh` or `.py` download:
 
 <div align="center">
   <img src="./docs/workflow-demo.svg" alt="TermForge Studio Animated Workflow Demo" width="100%" />
@@ -32,42 +39,53 @@
 
 ---
 
-## ✨ मुख्य विशेषताएँ (Key Features)
+## Key Features
 
-| फ़ीचर | विवरण |
+| Feature | Description |
 | :--- | :--- |
-| **शुद्ध हिन्दी व English UI** | वेबसाइट डिफ़ॉल्ट रूप से शुद्ध हिन्दी (देवनागरी) में खुलती है; एक क्लिक में `EN` पर स्विच करें। |
-| **3 वेबसाइट मोड** | **नॉर्मल मोड** (EMERALD AMOLED), **हैकर मोड** (Matrix Phosphor Green), और **डेवलपर मोड** (Cobalt Blue)। |
-| **ऑलवेज़-ओपन पिक्चर व ड्रॉइंग स्टूडियो** | कोई भी PNG/JPG/WebP फ़ोटो अपलोड करें **या सीधे स्क्रीन के कैनवास पर चित्र बनाएँ**। |
-| **पूरे ड्रॉइंग और एडिटिंग टूल्स** | ब्रश, इरेज़र, लाइन, बॉक्स, सर्कल, टेक्स्ट स्टैम्प, सिंबल (`★`, `◆`, `⚡`, `♥`, `>_`, `#`, `@`, `✦`, `♛`), Undo/Redo, फ्लिप और 90° रोटेट। |
-| **रियल-टाइम फ़िल्टर्स** | ब्राइटनेस, कॉन्ट्रास्ट, इनवर्ट, ब्लैक-एंड-व्हाइट (Grayscale) और PNG इमेज डाउनलोड। |
-| **TrueColor ANSI व `#` ASCII आर्ट** | `#` हैश, `█▓▒░` ब्लॉक, `@%#*` डिटेल, `01` बाइनरी और असली RGB रंगों वाला **24-बिट TrueColor ANSI** आउटपुट। |
-| **18 टर्मिनल थीम्स + 3D/1D एनीमेशन** | AMOLED, Cyber, Developer और Minimal थीम्स; 3D Isometric Bevel, Wireframe Cube, Matrix Rain व 1D Plasma Wave। |
-| **सीधा `.sh` व `.py` डाउनलोड** | बिना ZIP खोले सीधे **`.sh`** या **`.py`** डाउनलोड करें (साथ में `.cpp`, `.ps1` और वैकल्पिक `.zip`, जिसके अंदर भी `.sh` व `.py` शामिल हैं)। |
-| **डिवाइस इन्फ़ो और बैटरी बार** | Termux, Linux, Kali, Windows और macOS के लिए बैटरी %, OS, कर्नल, RAM, स्टोरेज, CPU और कस्टम फ़ील्ड्स। |
-| **100% प्राइवेट और ऑफ़लाइन प्रोसेसिंग** | आपकी फ़ोटो या ड्राइंग कभी किसी सर्वर पर अपलोड नहीं होती — सारा काम सीधे आपके ब्राउज़र में होता है। |
-| **सुरक्षित पोर्टफ़ोलियो** | यूज़र केवल अपना टर्मिनल एक्सपोर्ट कस्टमाइज़ करते हैं; अनमोल की प्रोफ़ाइल, स्किल्स और लिंक्स सुरक्षित (रीड-ओनली) रहते हैं। |
+| **Bilingual Interface (`EN` / `हिन्दी`)** | Switch seamlessly between **English** and **pure Hindi (Devanagari)** anywhere on the site and in the GitHub README (`README.md` ↔ `README.hi.md`). |
+| **3 Website Modes** | **Normal Mode** (Emerald AMOLED), **Hacker Mode** (Phosphor Matrix Green), and **Developer Mode** (Cobalt Blue). |
+| **Always-Open Picture & Drawing Studio** | Upload PNG/JPG/WebP images **or draw directly on the interactive HTML5 canvas**. |
+| **Complete Drawing & Editing Tools** | Brush, Eraser, Line, Rectangle/Box, Circle, Text Stamp, Symbol Stamps (`★`, `◆`, `⚡`, `♥`, `>_`, `#`, `@`, `✦`, `♛`), Undo/Redo, Flip, and Rotate 90°. |
+| **Real-Time Image Filters** | Brightness, Contrast, Invert, Grayscale, and direct **Save PNG** export. |
+| **TrueColor ANSI & `#` ASCII Art** | `#` Hash, `█▓▒░` Block, `@%#*` Detailed, `01` Binary, plus **24-bit TrueColor RGB ANSI** rendering in preview and exports. |
+| **18 Themes + 3D/1D Animations** | AMOLED, Cyber, Developer, and Minimal themes with 3D Isometric Bevel, Wireframe Cube, Matrix Rain, and 1D Plasma Wave. |
+| **Direct `.sh` & `.py` Downloads** | One-click direct **`.sh`** and **`.py`** downloads without unzipping — plus `.cpp`, `.ps1`, and an optional **`.zip`** bundle containing `termforge.sh` & `termforge.py`. |
+| **Device Info & Battery Gauge** | Battery percentage bar, OS, Kernel, RAM, Storage, CPU, and custom key-value fields across Termux, Linux, Kali, Windows, and macOS. |
+| **100% Local & Private** | All image conversion, canvas drawing, and script generation run locally in your browser. Zero server uploads. |
+| **Read-Only Owner Profile** | Visitors customize only their own terminal export; Anmol's bio, skills, and links stay protected. |
 
 ---
 
-## 🚀 डाउनलोड की गई फ़ाइलें कैसे चलाएँ?
+## How Bilingual `README.md` Works on GitHub
 
-### 1. डायरेक्ट Bash स्क्रिप्ट (`.sh`) — Termux / Linux / Kali / macOS
+GitHub renders **`README.md`** automatically on your repository homepage (in English here), and users who prefer Hindi simply click **`हिन्दी (Hindi)`** at the top to open **`README.hi.md`**.
+
+- **`README.md`** → English homepage with animated banner & 5-step demo.
+- **`README.hi.md`** → Complete pure-Hindi edition with the exact same animated demo & commands.
+- **`docs/hero-banner.svg`** → Animated AMOLED hero banner rendered natively by GitHub.
+- **`docs/workflow-demo.svg`** → Looping 20-second 5-scene walkthrough video/GIF-style SVG.
+
+---
+
+## How to Run Downloaded Files
+
+### 1. Direct Bash Script (`.sh`) — Termux / Linux / Kali / macOS
 ```bash
 chmod +x universal-terminal.sh
 bash universal-terminal.sh
 ```
-हर बार टर्मिनल खोलने पर दिखाने के लिए इसे `~/.bashrc` या `~/.zshrc` के अंत में जोड़ें:
+To run automatically every time your terminal opens:
 ```bash
 echo "bash ~/universal-terminal.sh" >> ~/.bashrc
 ```
 
-### 2. डायरेक्ट Python 3 स्क्रिप्ट (`.py`) — सभी डिवाइस (Zero Dependencies)
+### 2. Direct Python 3 Script (`.py`) — Cross-Platform (Zero Dependencies)
 ```bash
 python3 universal-terminal.py
 ```
 
-### 3. C++17 स्क्रिप्ट (`.cpp`) — तेज़ नेटिव रेंडरिंग
+### 3. Standalone C++17 Renderer (`.cpp`)
 ```bash
 # Linux / Kali / macOS
 g++ -O3 -std=c++17 universal-terminal.cpp -o termforge && ./termforge
@@ -81,33 +99,33 @@ clang++ -O3 -std=c++17 universal-terminal.cpp -o termforge && ./termforge
 powershell -ExecutionPolicy Bypass -File .\universal-terminal.ps1
 ```
 
-### 5. वैकल्पिक ZIP पैकेज (`.zip`)
-ZIP फ़ाइल के अंदर तैयार `termforge.sh`, `termforge.py`, `install.sh`, `install.ps1`, `src/fx.cpp`, एनिमेटेड SVG बैनर और पूरा `README.md` शामिल होता है।
+### 5. Optional `.zip` Bundle
+The `.zip` archive includes `termforge.sh`, `termforge.py`, `install.sh`, `install.ps1`, `src/fx.cpp`, animated SVG assets, and a full `README.md`.
 
 ---
 
-## 💻 इस प्रोजेक्ट को अपने सिस्टम पर चलाएँ (Local Setup)
+## Run This Website Locally
 
 ```bash
-# 1. रिपॉज़िटरी क्लोन करें
+# 1. Clone the repository
 git clone https://github.com/Anamol-yadav7061/termforge-studio.git
 cd termforge-studio
 
-# 2. पैकेज इंस्टॉल करें
+# 2. Install dependencies
 npm install
 
-# 3. डेव सर्वर चालू करें
+# 3. Start development server
 npm run dev
 
-# 4. प्रोडक्शन बिल्ड बनाएँ
+# 4. Build for production
 npm run build
 ```
 
 ---
 
-## 👨‍💻 मेरे बारे में और संपर्क लिंक्स (Anmol Kumar Yadav)
+## About the Author & Links — Anmol Kumar Yadav
 
-मैं दिन में वेबसाइट और मोबाइल ऐप बनाता हूँ, और कानूनी रूप से उनकी सुरक्षा जाँचकर बग्स ढूँढता हूँ ताकि वे और सुरक्षित बनें।
+I build websites and mobile apps by day, and break them legally to find bugs and make them safer.
 
 - **GitHub:** [github.com/Anamol-yadav7061](https://github.com/Anamol-yadav7061)
 - **Email:** [anamolsir7061@gmail.com](mailto:anamolsir7061@gmail.com)
@@ -122,5 +140,5 @@ npm run build
 ---
 
 <div align="center">
-  <sub>TermForge Studio · Made by Anmol Kumar Yadav</sub>
+  <sub>TermForge Studio · Built by Anmol Kumar Yadav</sub>
 </div>
