@@ -25,9 +25,9 @@
   <a href="https://github.com/Anamol-yadav7061">
     <img src="https://img.shields.io/badge/GitHub-Anamol--yadav7061-0e1117?style=flat-square&logo=github&logoColor=white" alt="GitHub" />
   </a>
-  <img src="https://img.shields.io/badge/OS-Termux%20%7C%20Linux%20%7C%20Kali%20%7C%20Windows%20%7C%20macOS-10b981?style=flat-square" alt="Supported OS" />
-  <img src="https://img.shields.io/badge/Exports-.sh%20%7C%20.py%20%7C%20.cpp%20%7C%20.ps1%20%7C%20.zip-60a5fa?style=flat-square" alt="Export Formats" />
-  <img src="https://img.shields.io/badge/Language-%E0%A4%B9%E0%A4%BF%E0%A4%A8%E0%A5%8D%E0%A4%A6%E0%A5%80%20%7C%20English-22ff66?style=flat-square" alt="Language" />
+  <img src="https://img.shields.io/badge/OS-Termux%20%7C%20Linux%20%7C%20Kali%20%7C%20Windows%20%7C%20macOS-374151?style=flat-square" alt="Supported OS" />
+  <img src="https://img.shields.io/badge/Exports-.sh%20%7C%20.py%20%7C%20.cpp%20%7C%20.ps1%20%7C%20.zip-4b5563?style=flat-square" alt="Export Formats" />
+  <img src="https://img.shields.io/badge/Language-%E0%A4%B9%E0%A4%BF%E0%A4%A8%E0%A5%8D%E0%A4%A6%E0%A5%80%20%7C%20English-6b7280?style=flat-square" alt="Language" />
 </div>
 
 ---
@@ -47,7 +47,7 @@
 | फ़ीचर | विवरण |
 | :--- | :--- |
 | **द्विभाषी इंटरफ़ेस (`हिन्दी` / `EN`)** | वेबसाइट और GitHub README दोनों जगह एक क्लिक में **हिन्दी** और **English** के बीच बदलें (`README.md` ↔ `README.hi.md`)। |
-| **3 वेबसाइट मोड** | **नॉर्मल मोड** (Emerald AMOLED), **हैकर मोड** (Matrix Phosphor Green), और **डेवलपर मोड** (Cobalt Blue)। |
+| **डार्क ग्रे और लाइट मोड** | पूरी वेबसाइट पर स्थिर न्यूट्रल डार्क ग्रे (Dark Mode) और उसके ठीक उल्टे लाइट मोड (Light Mode) का टॉगल। हैकर/डेवलपर/नॉर्मल स्टाइल केवल डाउनलोड की गई टर्मिनल फ़ाइलों के अंदर मिलते हैं। |
 | **ऑलवेज़-ओपन पिक्चर व ड्रॉइंग स्टूडियो** | कोई भी PNG/JPG/WebP फ़ोटो अपलोड करें **या सीधे स्क्रीन के कैनवास पर चित्र बनाएँ**। |
 | **पूरे ड्रॉइंग और एडिटिंग टूल्स** | ब्रश, इरेज़र, लाइन, बॉक्स, सर्कल, टेक्स्ट स्टैम्प, सिंबल (`★`, `◆`, `⚡`, `♥`, `>_`, `#`, `@`, `✦`, `♛`), Undo/Redo, फ्लिप और 90° रोटेट। |
 | **रियल-टाइम फ़िल्टर्स** | ब्राइटनेस, कॉन्ट्रास्ट, इनवर्ट, ब्लैक-एंड-व्हाइट (Grayscale) और PNG इमेज डाउनलोड। |

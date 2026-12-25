@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   User,
   Sparkles,
@@ -120,10 +120,18 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
   const [asciiSourceDataUrl, setAsciiSourceDataUrl] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pngInputRef = useRef<HTMLInputElement>(null);
+  const statusTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (statusTimerRef.current !== null) window.clearTimeout(statusTimerRef.current);
+    };
+  }, []);
 
   const showStatus = (kind: 'ok' | 'err', text: string) => {
     setStatusMsg({ kind, text });
-    window.setTimeout(() => setStatusMsg(null), 2800);
+    if (statusTimerRef.current !== null) window.clearTimeout(statusTimerRef.current);
+    statusTimerRef.current = window.setTimeout(() => setStatusMsg(null), 2800);
   };
 
   const regenerateAscii = async (
@@ -163,6 +171,9 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
       return;
     }
     const reader = new FileReader();
+    reader.onerror = () => {
+      showStatus('err', 'फ़ाइल पढ़ने में समस्या आई।');
+    };
     reader.onload = async () => {
       if (typeof reader.result === 'string') {
         setAsciiSourceDataUrl(reader.result);
@@ -209,7 +220,9 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    const safeName = (config.username || 'termforge').toLowerCase().replace(/[^a-z0-9-_]/g, '');
+    const safeName = (config.username || 'termforge')
+      .toLowerCase()
+      .replace(/[^a-z0-9-_]/g, '');
     a.href = url;
     a.download = `${safeName}-terminal-preset.json`;
     document.body.appendChild(a);
@@ -223,11 +236,20 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
+    reader.onerror = () => {
+      showStatus('err', 'Could not read JSON file.');
+      e.target.value = '';
+    };
     reader.onload = () => {
       try {
         const parsed = JSON.parse(String(reader.result));
-        const candidate = parsed?.config && typeof parsed.config === 'object' ? parsed.config : parsed;
-        if (!candidate || typeof candidate !== 'object' || typeof candidate.username !== 'string') {
+        const candidate =
+          parsed?.config && typeof parsed.config === 'object' ? parsed.config : parsed;
+        if (
+          !candidate ||
+          typeof candidate !== 'object' ||
+          typeof candidate.username !== 'string'
+        ) {
           showStatus('err', 'Invalid preset file format.');
           return;
         }
@@ -236,11 +258,19 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
           ...candidate,
           infoModules: {
             ...config.infoModules,
-            ...(candidate.infoModules || {}),
+            ...(candidate.infoModules && typeof candidate.infoModules === 'object'
+              ? candidate.infoModules
+              : {}),
           },
           customFields: Array.isArray(candidate.customFields)
             ? candidate.customFields
             : config.customFields,
+          customAsciiArt: Array.isArray(candidate.customAsciiArt)
+            ? candidate.customAsciiArt.filter((l: unknown): l is string => typeof l === 'string')
+            : config.customAsciiArt,
+          customAsciiColorRows: Array.isArray(candidate.customAsciiColorRows)
+            ? candidate.customAsciiColorRows
+            : config.customAsciiColorRows,
           enabledThemeIds:
             Array.isArray(candidate.enabledThemeIds) && candidate.enabledThemeIds.length > 0
               ? candidate.enabledThemeIds
@@ -260,10 +290,15 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
     reader.readAsText(file);
   };
 
+  const optionClass = (active: boolean) =>
+    active
+      ? 'bg-[var(--ui-active-bg)] border-[var(--ui-text)] text-[var(--ui-active-text)] font-medium'
+      : 'bg-transparent border-[var(--ui-border)] text-[var(--ui-muted)] hover:text-[var(--ui-text)] hover:border-[var(--ui-muted)]';
+
   return (
-    <aside className="flex flex-col bg-[#0e1117] border border-[#1f2533] rounded-xl overflow-hidden">
+    <aside className="ui-card flex flex-col rounded-xl overflow-hidden">
       {/* Tab Bar */}
-      <div className="grid grid-cols-6 border-b border-[#1f2533] bg-[#0a0c11]">
+      <div className="grid grid-cols-6 border-b border-[var(--ui-border)] bg-[var(--ui-bg)]">
         {[
           { id: 'identity' as PanelTab, label: 'Name', icon: User },
           { id: 'window' as PanelTab, label: 'UI', icon: SlidersHorizontal },
@@ -280,8 +315,8 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
               onClick={() => setTab(id)}
               className={`flex flex-col items-center justify-center gap-1 py-2.5 px-1 text-[10.5px] font-medium transition-colors cursor-pointer border-b-2 ${
                 active
-                  ? 'border-emerald-400 text-emerald-300 bg-[#141923]'
-                  : 'border-transparent text-slate-400 hover:text-slate-200'
+                  ? 'border-[var(--ui-text)] text-[var(--ui-text)] bg-[var(--ui-surface)]'
+                  : 'border-transparent text-[var(--ui-muted)] hover:text-[var(--ui-text)]'
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
@@ -296,84 +331,79 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
         {tab === 'identity' && (
           <>
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-slate-300">Display Name</label>
+              <label className="text-xs font-medium text-[var(--ui-text)]">Display Name</label>
               <input
                 type="text"
                 value={config.username}
                 onChange={(e) => onChange({ username: e.target.value })}
                 placeholder="Your name"
                 maxLength={14}
-                className="w-full px-3 py-2 text-sm text-slate-100 bg-[#050608] border border-[#232a3a] rounded-lg focus:outline-none focus:border-emerald-500/70 font-mono"
+                className="ui-input w-full px-3 py-2 text-sm rounded-lg font-mono"
               />
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-[var(--ui-subtle)]">
                 Updates 3D ASCII banner, prompts, greetings, C++ engine, and README SVGs.
               </p>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-slate-300">GitHub User</label>
+                <label className="text-xs font-medium text-[var(--ui-text)]">GitHub User</label>
                 <input
                   type="text"
                   value={config.githubUser}
                   onChange={(e) => onChange({ githubUser: e.target.value })}
                   placeholder="username"
-                  className="w-full px-2.5 py-2 text-xs text-slate-100 bg-[#050608] border border-[#232a3a] rounded-lg focus:outline-none focus:border-emerald-500/70 font-mono"
+                  className="ui-input w-full px-2.5 py-2 text-xs rounded-lg font-mono"
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-slate-300">Repository Name</label>
+                <label className="text-xs font-medium text-[var(--ui-text)]">Repository Name</label>
                 <input
                   type="text"
                   value={config.repoName}
                   onChange={(e) => onChange({ repoName: e.target.value })}
                   placeholder="my-terminal"
-                  className="w-full px-2.5 py-2 text-xs text-slate-100 bg-[#050608] border border-[#232a3a] rounded-lg focus:outline-none focus:border-emerald-500/70 font-mono"
+                  className="ui-input w-full px-2.5 py-2 text-xs rounded-lg font-mono"
                 />
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-slate-300">Prompt Symbol</label>
+              <label className="text-xs font-medium text-[var(--ui-text)]">Prompt Symbol</label>
               <div className="grid grid-cols-4 gap-1.5">
-                {PROMPT_SYMBOLS.map((sym) => {
-                  const active = config.promptSymbol === sym.value;
-                  return (
-                    <button
-                      key={sym.value}
-                      type="button"
-                      onClick={() => onChange({ promptSymbol: sym.value })}
-                      className={`py-1.5 px-2 text-xs rounded-lg border font-mono transition-colors cursor-pointer ${
-                        active
-                          ? 'bg-emerald-500/15 border-emerald-500/60 text-emerald-300'
-                          : 'bg-[#050608] border-[#232a3a] text-slate-300 hover:border-[#374056]'
-                      }`}
-                    >
-                      {sym.value}
-                    </button>
-                  );
-                })}
+                {PROMPT_SYMBOLS.map((sym) => (
+                  <button
+                    key={sym.value}
+                    type="button"
+                    onClick={() => onChange({ promptSymbol: sym.value })}
+                    className={`py-1.5 px-2 text-xs rounded-lg border font-mono transition-colors cursor-pointer ${optionClass(
+                      config.promptSymbol === sym.value
+                    )}`}
+                  >
+                    {sym.value}
+                  </button>
+                ))}
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-slate-300">README Tagline</label>
+              <label className="text-xs font-medium text-[var(--ui-text)]">README Tagline</label>
               <input
                 type="text"
                 value={config.tagline}
                 onChange={(e) => onChange({ tagline: e.target.value })}
-                className="w-full px-3 py-2 text-xs text-slate-100 bg-[#050608] border border-[#232a3a] rounded-lg focus:outline-none focus:border-emerald-500/70"
+                className="ui-input w-full px-3 py-2 text-xs rounded-lg"
               />
             </div>
 
-            <div className="space-y-2 pt-2 border-t border-[#1f2533]">
+            <div className="space-y-2.5 pt-3 border-t border-[var(--ui-border)]">
               <div className="flex items-center justify-between gap-2">
-                <label className="text-xs font-medium text-slate-300">Show Watermark</label>
+                <label className="text-xs font-medium text-[var(--ui-text)]">Show Watermark</label>
                 <input
                   type="checkbox"
                   checked={config.showWatermark}
                   onChange={(e) => onChange({ showWatermark: e.target.checked })}
-                  className="accent-emerald-500 w-4 h-4 cursor-pointer"
+                  className="w-4 h-4 cursor-pointer"
                 />
               </div>
               {config.showWatermark && (
@@ -382,16 +412,18 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
                   value={config.watermark}
                   onChange={(e) => onChange({ watermark: e.target.value })}
                   placeholder="Powered by YourName"
-                  className="w-full px-3 py-2 text-xs text-slate-100 bg-[#050608] border border-[#232a3a] rounded-lg focus:outline-none focus:border-emerald-500/70"
+                  className="ui-input w-full px-3 py-2 text-xs rounded-lg"
                 />
               )}
               <div className="flex items-center justify-between gap-2 pt-1">
-                <label className="text-xs font-medium text-slate-300">Time-based Greeting</label>
+                <label className="text-xs font-medium text-[var(--ui-text)]">
+                  Time-based Greeting
+                </label>
                 <input
                   type="checkbox"
                   checked={config.greetingEnabled}
                   onChange={(e) => onChange({ greetingEnabled: e.target.checked })}
-                  className="accent-emerald-500 w-4 h-4 cursor-pointer"
+                  className="w-4 h-4 cursor-pointer"
                 />
               </div>
             </div>
@@ -401,18 +433,16 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
         {tab === 'window' && (
           <>
             <div className="space-y-2">
-              <div className="text-xs font-medium text-slate-300">Terminal Font Family</div>
+              <div className="text-xs font-medium text-[var(--ui-text)]">Terminal Font Family</div>
               <div className="grid grid-cols-2 gap-1.5">
                 {FONT_OPTIONS.map((f) => (
                   <button
                     key={f.id}
                     type="button"
                     onClick={() => onChange({ fontFamily: f.id })}
-                    className={`px-2.5 py-2 text-xs rounded-lg border transition-colors cursor-pointer ${
+                    className={`px-2.5 py-2 text-xs rounded-lg border transition-colors cursor-pointer ${optionClass(
                       config.fontFamily === f.id
-                        ? 'bg-emerald-500/15 border-emerald-500/60 text-emerald-300'
-                        : 'bg-[#050608] border-[#232a3a] text-slate-300 hover:border-[#343d52]'
-                    }`}
+                    )}`}
                   >
                     {f.label}
                   </button>
@@ -420,10 +450,12 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
               </div>
             </div>
 
-            <div className="space-y-2 pt-2 border-t border-[#1f2533]">
+            <div className="space-y-2 pt-3 border-t border-[var(--ui-border)]">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-medium text-slate-300">Font Size</span>
-                <span className="font-mono text-emerald-400 tabular-nums">{config.fontSize}px</span>
+                <span className="font-medium text-[var(--ui-text)]">Font Size</span>
+                <span className="font-mono text-[var(--ui-muted)] tabular-nums">
+                  {config.fontSize}px
+                </span>
               </div>
               <input
                 type="range"
@@ -432,14 +464,16 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
                 step={0.5}
                 value={config.fontSize}
                 onChange={(e) => onChange({ fontSize: Number(e.target.value) })}
-                className="w-full accent-emerald-500 cursor-pointer"
+                className="w-full cursor-pointer"
               />
             </div>
 
             <div className="space-y-2">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-medium text-slate-300">Line Height</span>
-                <span className="font-mono text-emerald-400 tabular-nums">{config.lineHeight.toFixed(2)}</span>
+                <span className="font-medium text-[var(--ui-text)]">Line Height</span>
+                <span className="font-mono text-[var(--ui-muted)] tabular-nums">
+                  {config.lineHeight.toFixed(2)}
+                </span>
               </div>
               <input
                 type="range"
@@ -448,23 +482,21 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
                 step={0.05}
                 value={config.lineHeight}
                 onChange={(e) => onChange({ lineHeight: Number(e.target.value) })}
-                className="w-full accent-emerald-500 cursor-pointer"
+                className="w-full cursor-pointer"
               />
             </div>
 
-            <div className="space-y-2 pt-2 border-t border-[#1f2533]">
-              <div className="text-xs font-medium text-slate-300">Window Chrome Style</div>
+            <div className="space-y-2 pt-3 border-t border-[var(--ui-border)]">
+              <div className="text-xs font-medium text-[var(--ui-text)]">Window Chrome Style</div>
               <div className="grid grid-cols-3 gap-1.5">
                 {CHROME_OPTIONS.map((c) => (
                   <button
                     key={c.id}
                     type="button"
                     onClick={() => onChange({ chromeStyle: c.id })}
-                    className={`py-1.5 px-2 text-xs rounded-lg border transition-colors cursor-pointer ${
+                    className={`py-1.5 px-2 text-xs rounded-lg border transition-colors cursor-pointer ${optionClass(
                       config.chromeStyle === c.id
-                        ? 'bg-emerald-500/15 border-emerald-500/60 text-emerald-300'
-                        : 'bg-[#050608] border-[#232a3a] text-slate-300 hover:border-[#343d52]'
-                    }`}
+                    )}`}
                   >
                     {c.label}
                   </button>
@@ -472,19 +504,17 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
               </div>
             </div>
 
-            <div className="space-y-2 pt-2 border-t border-[#1f2533]">
-              <div className="text-xs font-medium text-slate-300">Cursor Style</div>
+            <div className="space-y-2 pt-3 border-t border-[var(--ui-border)]">
+              <div className="text-xs font-medium text-[var(--ui-text)]">Cursor Style</div>
               <div className="grid grid-cols-3 gap-1.5">
                 {CURSOR_OPTIONS.map((cur) => (
                   <button
                     key={cur.id}
                     type="button"
                     onClick={() => onChange({ cursorStyle: cur.id })}
-                    className={`py-1.5 px-2 text-xs font-mono rounded-lg border transition-colors cursor-pointer ${
+                    className={`py-1.5 px-2 text-xs font-mono rounded-lg border transition-colors cursor-pointer ${optionClass(
                       config.cursorStyle === cur.id
-                        ? 'bg-emerald-500/15 border-emerald-500/60 text-emerald-300'
-                        : 'bg-[#050608] border-[#232a3a] text-slate-300 hover:border-[#343d52]'
-                    }`}
+                    )}`}
                   >
                     {cur.label}
                   </button>
@@ -492,10 +522,12 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
               </div>
             </div>
 
-            <div className="space-y-2 pt-2 border-t border-[#1f2533]">
+            <div className="space-y-2 pt-3 border-t border-[var(--ui-border)]">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-medium text-slate-300">Corner Radius</span>
-                <span className="font-mono text-emerald-400 tabular-nums">{config.borderRadius}px</span>
+                <span className="font-medium text-[var(--ui-text)]">Corner Radius</span>
+                <span className="font-mono text-[var(--ui-muted)] tabular-nums">
+                  {config.borderRadius}px
+                </span>
               </div>
               <input
                 type="range"
@@ -504,14 +536,16 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
                 step={2}
                 value={config.borderRadius}
                 onChange={(e) => onChange({ borderRadius: Number(e.target.value) })}
-                className="w-full accent-emerald-500 cursor-pointer"
+                className="w-full cursor-pointer"
               />
             </div>
 
             <div className="space-y-2">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-medium text-slate-300">Inner Padding</span>
-                <span className="font-mono text-emerald-400 tabular-nums">{config.windowPadding}px</span>
+                <span className="font-medium text-[var(--ui-text)]">Inner Padding</span>
+                <span className="font-mono text-[var(--ui-muted)] tabular-nums">
+                  {config.windowPadding}px
+                </span>
               </div>
               <input
                 type="range"
@@ -520,7 +554,7 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
                 step={2}
                 value={config.windowPadding}
                 onChange={(e) => onChange({ windowPadding: Number(e.target.value) })}
-                className="w-full accent-emerald-500 cursor-pointer"
+                className="w-full cursor-pointer"
               />
             </div>
           </>
@@ -528,10 +562,12 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
 
         {tab === 'animations' && (
           <>
-            {/* PNG -> # ASCII Art Converter */}
-            <div className="p-3 rounded-lg bg-[#050608] border border-[#1f2533] space-y-2.5">
+            {/* Quick PNG -> # ASCII Art section (flat hairline divider, no nested box) */}
+            <div className="space-y-2.5 pb-4 border-b border-[var(--ui-border)]">
               <div className="flex items-center justify-between gap-2">
-                <div className="text-xs font-semibold text-slate-100">PNG → # ASCII आर्ट</div>
+                <div className="text-xs font-semibold text-[var(--ui-text)]">
+                  PNG → # ASCII आर्ट
+                </div>
                 {config.customAsciiArt.length > 0 && (
                   <button
                     type="button"
@@ -539,20 +575,20 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
                       setAsciiSourceDataUrl(null);
                       onChange({ customAsciiArt: [], customAsciiColorRows: [], asciiFileName: '' });
                     }}
-                    className="inline-flex items-center gap-1 text-[11px] text-rose-400 hover:text-rose-300 cursor-pointer"
+                    className="inline-flex items-center gap-1 text-[11px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline cursor-pointer"
                   >
                     <Trash2 className="w-3 h-3" />
                     हटाएँ
                   </button>
                 )}
               </div>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-[var(--ui-subtle)]">
                 कोई भी PNG/JPG अपलोड करें — टर्मिनल खुलने पर आपकी फ़ोटो `#` ASCII में दिखेगी (.sh, .py और .cpp में भी)।
               </p>
               <button
                 type="button"
                 onClick={() => pngInputRef.current?.click()}
-                className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 text-xs font-medium text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 rounded-lg transition-colors cursor-pointer"
+                className="ui-btn-secondary w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 text-xs font-medium rounded-lg transition-colors cursor-pointer"
               >
                 <ImagePlus className="w-3.5 h-3.5" />
                 {config.asciiFileName ? `बदलें (${config.asciiFileName})` : 'PNG / JPG अपलोड करें'}
@@ -577,16 +613,19 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
                     type="button"
                     onClick={() => {
                       if (asciiSourceDataUrl) {
-                        void regenerateAscii(asciiSourceDataUrl, config.asciiWidth, c.id, config.asciiInvert);
+                        void regenerateAscii(
+                          asciiSourceDataUrl,
+                          config.asciiWidth,
+                          c.id,
+                          config.asciiInvert
+                        );
                       } else {
                         onChange({ asciiCharset: c.id });
                       }
                     }}
-                    className={`py-1 px-1 text-[10.5px] font-mono rounded border transition-colors cursor-pointer ${
+                    className={`py-1 px-1 text-[10.5px] font-mono rounded border transition-colors cursor-pointer ${optionClass(
                       config.asciiCharset === c.id
-                        ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-300'
-                        : 'bg-[#0e1117] border-[#232a3a] text-slate-400'
-                    }`}
+                    )}`}
                   >
                     {c.label}
                   </button>
@@ -594,9 +633,9 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
               </div>
 
               <div className="space-y-1">
-                <div className="flex items-center justify-between text-[11px] text-slate-400">
+                <div className="flex items-center justify-between text-[11px] text-[var(--ui-muted)]">
                   <span>चौड़ाई (Cols)</span>
-                  <span className="font-mono text-emerald-400 tabular-nums">{config.asciiWidth}</span>
+                  <span className="font-mono tabular-nums">{config.asciiWidth}</span>
                 </div>
                 <input
                   type="range"
@@ -607,16 +646,21 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
                   onChange={(e) => {
                     const nextW = Number(e.target.value);
                     if (asciiSourceDataUrl) {
-                      void regenerateAscii(asciiSourceDataUrl, nextW, config.asciiCharset, config.asciiInvert);
+                      void regenerateAscii(
+                        asciiSourceDataUrl,
+                        nextW,
+                        config.asciiCharset,
+                        config.asciiInvert
+                      );
                     } else {
                       onChange({ asciiWidth: nextW });
                     }
                   }}
-                  className="w-full accent-emerald-500 cursor-pointer"
+                  className="w-full cursor-pointer"
                 />
               </div>
 
-              <label className="flex items-center justify-between text-[11px] text-slate-400 cursor-pointer">
+              <label className="flex items-center justify-between text-[11px] text-[var(--ui-muted)] cursor-pointer">
                 <span>चमक उलटें (Invert)</span>
                 <input
                   type="checkbox"
@@ -624,77 +668,70 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
                   onChange={(e) => {
                     const nextInv = e.target.checked;
                     if (asciiSourceDataUrl) {
-                      void regenerateAscii(asciiSourceDataUrl, config.asciiWidth, config.asciiCharset, nextInv);
+                      void regenerateAscii(
+                        asciiSourceDataUrl,
+                        config.asciiWidth,
+                        config.asciiCharset,
+                        nextInv
+                      );
                     } else {
                       onChange({ asciiInvert: nextInv });
                     }
                   }}
-                  className="accent-emerald-500 w-3.5 h-3.5 cursor-pointer"
+                  className="w-3.5 h-3.5 cursor-pointer"
                 />
               </label>
             </div>
 
             <div className="space-y-2">
-              <div className="text-xs font-medium text-slate-300">3D विज़ुअल इफ़ेक्ट</div>
+              <div className="text-xs font-medium text-[var(--ui-text)]">3D विज़ुअल इफ़ेक्ट</div>
               <div className="space-y-1.5">
-                {ANIM_3D_OPTIONS.map((opt) => {
-                  const active = config.animation3D === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => onChange({ animation3D: opt.id })}
-                      className={`w-full text-left px-3 py-2 rounded-lg border transition-colors cursor-pointer ${
-                        active
-                          ? 'bg-emerald-500/12 border-emerald-500/50 text-slate-100'
-                          : 'bg-[#050608] border-[#1f2533] text-slate-300 hover:border-[#343d52]'
-                      }`}
-                    >
-                      <div className="text-xs font-medium">{opt.label}</div>
-                      <div className="text-[11px] text-slate-500 mt-0.5">{opt.desc}</div>
-                    </button>
-                  );
-                })}
+                {ANIM_3D_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => onChange({ animation3D: opt.id })}
+                    className={`w-full text-left px-3 py-2 rounded-lg border transition-colors cursor-pointer ${optionClass(
+                      config.animation3D === opt.id
+                    )}`}
+                  >
+                    <div className="text-xs font-medium text-[var(--ui-text)]">{opt.label}</div>
+                    <div className="text-[11px] text-[var(--ui-subtle)] mt-0.5">{opt.desc}</div>
+                  </button>
+                ))}
               </div>
             </div>
 
-            <div className="space-y-2 pt-2 border-t border-[#1f2533]">
-              <div className="text-xs font-medium text-slate-300">1D Intro Bar</div>
+            <div className="space-y-2 pt-3 border-t border-[var(--ui-border)]">
+              <div className="text-xs font-medium text-[var(--ui-text)]">1D Intro Bar</div>
               <div className="space-y-1.5">
-                {ANIM_1D_OPTIONS.map((opt) => {
-                  const active = config.animation1D === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => onChange({ animation1D: opt.id })}
-                      className={`w-full text-left px-3 py-2 rounded-lg border transition-colors cursor-pointer ${
-                        active
-                          ? 'bg-emerald-500/12 border-emerald-500/50 text-slate-100'
-                          : 'bg-[#050608] border-[#1f2533] text-slate-300 hover:border-[#343d52]'
-                      }`}
-                    >
-                      <div className="text-xs font-medium">{opt.label}</div>
-                      <div className="text-[11px] text-slate-500 mt-0.5">{opt.desc}</div>
-                    </button>
-                  );
-                })}
+                {ANIM_1D_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => onChange({ animation1D: opt.id })}
+                    className={`w-full text-left px-3 py-2 rounded-lg border transition-colors cursor-pointer ${optionClass(
+                      config.animation1D === opt.id
+                    )}`}
+                  >
+                    <div className="text-xs font-medium text-[var(--ui-text)]">{opt.label}</div>
+                    <div className="text-[11px] text-[var(--ui-subtle)] mt-0.5">{opt.desc}</div>
+                  </button>
+                ))}
               </div>
             </div>
 
-            <div className="space-y-2 pt-2 border-t border-[#1f2533]">
-              <div className="text-xs font-medium text-slate-300">Playback Speed</div>
+            <div className="space-y-2 pt-3 border-t border-[var(--ui-border)]">
+              <div className="text-xs font-medium text-[var(--ui-text)]">Playback Speed</div>
               <div className="grid grid-cols-3 gap-1.5">
                 {(['instant', 'fast', 'cinematic'] as AnimationSpeed[]).map((spd) => (
                   <button
                     key={spd}
                     type="button"
                     onClick={() => onChange({ animationSpeed: spd })}
-                    className={`py-1.5 px-2 text-xs font-medium rounded-lg border capitalize transition-colors cursor-pointer ${
+                    className={`py-1.5 px-2 text-xs rounded-lg border capitalize transition-colors cursor-pointer ${optionClass(
                       config.animationSpeed === spd
-                        ? 'bg-emerald-500/15 border-emerald-500/60 text-emerald-300'
-                        : 'bg-[#050608] border-[#232a3a] text-slate-400 hover:text-slate-200'
-                    }`}
+                    )}`}
                   >
                     {spd}
                   </button>
@@ -702,13 +739,15 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#1f2533]">
-              <label className="text-xs font-medium text-slate-300">CRT Scanline Texture</label>
+            <div className="flex items-center justify-between gap-2 pt-3 border-t border-[var(--ui-border)]">
+              <label className="text-xs font-medium text-[var(--ui-text)]">
+                CRT Scanline Texture
+              </label>
               <input
                 type="checkbox"
                 checked={config.scanlineEffect}
                 onChange={(e) => onChange({ scanlineEffect: e.target.checked })}
-                className="accent-emerald-500 w-4 h-4 cursor-pointer"
+                className="w-4 h-4 cursor-pointer"
               />
             </div>
           </>
@@ -716,10 +755,12 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
 
         {tab === 'info' && (
           <>
-            <div className="p-3 bg-[#050608] border border-[#1f2533] rounded-lg space-y-2">
+            <div className="pb-3 border-b border-[var(--ui-border)] space-y-2">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-medium text-slate-200">Preview Battery Level</span>
-                <span className="font-mono text-emerald-400 tabular-nums">{config.previewBatteryPercent}%</span>
+                <span className="font-medium text-[var(--ui-text)]">Preview Battery Level</span>
+                <span className="font-mono text-[var(--ui-muted)] tabular-nums">
+                  {config.previewBatteryPercent}%
+                </span>
               </div>
               <input
                 type="range"
@@ -727,57 +768,57 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
                 max={100}
                 value={config.previewBatteryPercent}
                 onChange={(e) => onChange({ previewBatteryPercent: Number(e.target.value) })}
-                className="w-full accent-emerald-500 cursor-pointer"
+                className="w-full cursor-pointer"
               />
-              <label className="flex items-center gap-2 text-xs text-slate-400 cursor-pointer">
+              <label className="flex items-center gap-2 text-xs text-[var(--ui-muted)] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={config.previewCharging}
                   onChange={(e) => onChange({ previewCharging: e.target.checked })}
-                  className="accent-emerald-500 w-3.5 h-3.5"
+                  className="w-3.5 h-3.5 cursor-pointer"
                 />
                 Simulate charging state
               </label>
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               {INFO_LABELS.map((item) => (
                 <label
                   key={item.key}
-                  className="flex items-start justify-between gap-3 py-1.5 px-2 rounded-lg hover:bg-white/[0.03] cursor-pointer"
+                  className="flex items-start justify-between gap-3 py-1.5 px-2 rounded-lg hover:bg-[var(--ui-surface-2)] cursor-pointer"
                 >
                   <div>
-                    <div className="text-xs font-medium text-slate-200">{item.label}</div>
-                    <div className="text-[11px] text-slate-500">{item.desc}</div>
+                    <div className="text-xs font-medium text-[var(--ui-text)]">{item.label}</div>
+                    <div className="text-[11px] text-[var(--ui-subtle)]">{item.desc}</div>
                   </div>
                   <input
                     type="checkbox"
                     checked={config.infoModules[item.key]}
                     onChange={() => onToggleInfoModule(item.key)}
-                    className="accent-emerald-500 w-4 h-4 mt-0.5 shrink-0 cursor-pointer"
+                    className="w-4 h-4 mt-0.5 shrink-0 cursor-pointer"
                   />
                 </label>
               ))}
             </div>
 
-            <div className="pt-3 border-t border-[#1f2533] space-y-2.5">
-              <div className="text-xs font-medium text-slate-200">Custom Info Lines</div>
+            <div className="pt-3 border-t border-[var(--ui-border)] space-y-2.5">
+              <div className="text-xs font-medium text-[var(--ui-text)]">Custom Info Lines</div>
               {config.customFields.length > 0 && (
                 <div className="space-y-1.5">
                   {config.customFields.map((f) => (
                     <div
                       key={f.id}
-                      className="flex items-center justify-between gap-2 px-2.5 py-1.5 bg-[#050608] border border-[#1f2533] rounded-lg text-xs"
+                      className="flex items-center justify-between gap-2 px-2.5 py-1.5 border border-[var(--ui-border)] bg-[var(--ui-bg)] rounded-lg text-xs"
                     >
                       <div className="truncate font-mono">
-                        <span className="text-slate-400">{f.label}:</span>{' '}
-                        <span className="text-slate-100">{f.value}</span>
+                        <span className="text-[var(--ui-muted)]">{f.label}:</span>{' '}
+                        <span className="text-[var(--ui-text)]">{f.value}</span>
                       </div>
                       <button
                         type="button"
                         onClick={() => onRemoveCustomField(f.id)}
                         aria-label={`Remove ${f.label}`}
-                        className="text-slate-500 hover:text-rose-400 shrink-0 cursor-pointer"
+                        className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] shrink-0 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -794,7 +835,7 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
                     onChange={(e) => setNewLabel(e.target.value)}
                     placeholder="label"
                     maxLength={14}
-                    className="col-span-2 px-2.5 py-1.5 text-xs font-mono text-slate-100 bg-[#050608] border border-[#232a3a] rounded-lg focus:outline-none focus:border-emerald-500/70"
+                    className="ui-input col-span-2 px-2.5 py-1.5 text-xs font-mono rounded-lg"
                   />
                   <input
                     type="text"
@@ -802,12 +843,12 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
                     onChange={(e) => setNewValue(e.target.value)}
                     placeholder="value (e.g. India)"
                     maxLength={36}
-                    className="col-span-3 px-2.5 py-1.5 text-xs text-slate-100 bg-[#050608] border border-[#232a3a] rounded-lg focus:outline-none focus:border-emerald-500/70"
+                    className="ui-input col-span-3 px-2.5 py-1.5 text-xs rounded-lg"
                   />
                 </div>
                 <button
                   type="submit"
-                  className="w-full inline-flex items-center justify-center gap-1.5 py-1.5 px-3 text-xs font-medium text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 rounded-lg transition-colors cursor-pointer"
+                  className="ui-btn-secondary w-full inline-flex items-center justify-center gap-1.5 py-1.5 px-3 text-xs font-medium rounded-lg transition-colors cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   Add custom field
@@ -819,9 +860,11 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
 
         {tab === 'platforms' && (
           <>
-            <div className="space-y-1.5">
-              <div className="text-xs font-medium text-slate-200">Included Platforms (install.sh menu)</div>
-              <p className="text-[11px] text-slate-500">
+            <div className="space-y-1">
+              <div className="text-xs font-medium text-[var(--ui-text)]">
+                Included Platforms (install.sh menu)
+              </div>
+              <p className="text-[11px] text-[var(--ui-subtle)]">
                 Visitors see an interactive 1 / 2 / 3 / 4 / 5 prompt when running your script.
               </p>
             </div>
@@ -834,15 +877,15 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
                     key={dev.id}
                     className={`flex items-start justify-between gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
                       checked
-                        ? 'bg-[#141923] border-[#2d374e]'
-                        : 'bg-[#050608] border-[#1f2533] opacity-70'
+                        ? 'bg-[var(--ui-active-bg)] border-[var(--ui-text)]'
+                        : 'bg-transparent border-[var(--ui-border)] opacity-75'
                     }`}
                   >
                     <div>
-                      <div className="text-xs font-semibold text-slate-100">
+                      <div className="text-xs font-semibold text-[var(--ui-text)]">
                         {dev.num}. {dev.name}
                       </div>
-                      <div className="text-[11px] text-slate-400 mt-0.5 font-mono">
+                      <div className="text-[11px] text-[var(--ui-muted)] mt-0.5 font-mono">
                         {dev.pkgManager} · {dev.batterySource}
                       </div>
                     </div>
@@ -850,28 +893,31 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
                       type="checkbox"
                       checked={checked}
                       onChange={() => onToggleTargetDevice(dev.id)}
-                      className="accent-emerald-500 w-4 h-4 mt-0.5 shrink-0 cursor-pointer"
+                      className="w-4 h-4 mt-0.5 shrink-0 cursor-pointer"
                     />
                   </label>
                 );
               })}
             </div>
 
-            <div className="pt-3 border-t border-[#1f2533] space-y-2.5">
-              <div className="text-xs font-medium text-slate-200">Shell Behavior</div>
+            <div className="pt-3 border-t border-[var(--ui-border)] space-y-2.5">
+              <div className="text-xs font-medium text-[var(--ui-text)]">Shell Behavior</div>
               {[
                 { key: 'enableSyntaxHighlight' as const, label: 'Green / Red / Yellow live typing syntax' },
                 { key: 'enableAutosuggest' as const, label: 'Predictive ghost command suggestions' },
                 { key: 'enableAmoledBlack' as const, label: 'Pure #000000 AMOLED Termux UI' },
                 { key: 'enableGitDirty' as const, label: 'Show dirty (*) indicator in git repos' },
               ].map((opt) => (
-                <label key={opt.key} className="flex items-center justify-between gap-3 text-xs text-slate-300 cursor-pointer">
+                <label
+                  key={opt.key}
+                  className="flex items-center justify-between gap-3 text-xs text-[var(--ui-text)] cursor-pointer"
+                >
                   <span>{opt.label}</span>
                   <input
                     type="checkbox"
                     checked={config[opt.key]}
                     onChange={(e) => onChange({ [opt.key]: e.target.checked })}
-                    className="accent-emerald-500 w-4 h-4 shrink-0 cursor-pointer"
+                    className="w-4 h-4 shrink-0 cursor-pointer"
                   />
                 </label>
               ))}
@@ -882,25 +928,27 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
         {tab === 'presets' && (
           <>
             <div className="space-y-2">
-              <div className="text-xs font-medium text-slate-200">Import / Export JSON Preset</div>
-              <p className="text-[11px] text-slate-500">
+              <div className="text-xs font-medium text-[var(--ui-text)]">
+                Import / Export JSON Preset
+              </div>
+              <p className="text-[11px] text-[var(--ui-subtle)]">
                 Save your full terminal setup as a portable .json file and reload it anytime on any device.
               </p>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={handleExportJson}
-                  className="inline-flex items-center justify-center gap-1.5 py-2 px-3 text-xs font-medium text-slate-100 bg-[#151a25] hover:bg-[#1e2535] border border-[#283145] rounded-lg transition-colors cursor-pointer"
+                  className="ui-btn-secondary inline-flex items-center justify-center gap-1.5 py-2 px-3 text-xs font-medium rounded-lg transition-colors cursor-pointer"
                 >
-                  <Download className="w-3.5 h-3.5 text-emerald-400" />
+                  <Download className="w-3.5 h-3.5" />
                   Export JSON
                 </button>
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center justify-center gap-1.5 py-2 px-3 text-xs font-medium text-slate-100 bg-[#151a25] hover:bg-[#1e2535] border border-[#283145] rounded-lg transition-colors cursor-pointer"
+                  className="ui-btn-secondary inline-flex items-center justify-center gap-1.5 py-2 px-3 text-xs font-medium rounded-lg transition-colors cursor-pointer"
                 >
-                  <Upload className="w-3.5 h-3.5 text-emerald-400" />
+                  <Upload className="w-3.5 h-3.5" />
                   Import JSON
                 </button>
               </div>
@@ -917,8 +965,8 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
               <div
                 className={`flex items-center gap-2 px-3 py-2 rounded-lg text-xs border ${
                   statusMsg.kind === 'ok'
-                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-                    : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
+                    ? 'bg-[var(--ui-active-bg)] border-[var(--ui-text)] text-[var(--ui-text)]'
+                    : 'bg-[var(--surface-hover)] border-[var(--accent)] text-[var(--text-primary)]'
                 }`}
               >
                 {statusMsg.kind === 'ok' ? (
@@ -930,8 +978,8 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
               </div>
             )}
 
-            <div className="pt-3 border-t border-[#1f2533] space-y-2.5">
-              <div className="text-xs font-medium text-slate-200">Save Browser Snapshot</div>
+            <div className="pt-3 border-t border-[var(--ui-border)] space-y-2.5">
+              <div className="text-xs font-medium text-[var(--ui-text)]">Save Browser Snapshot</div>
               <form onSubmit={handleSavePreset} className="flex gap-2">
                 <input
                   type="text"
@@ -939,11 +987,11 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
                   onChange={(e) => setPresetName(e.target.value)}
                   placeholder="Preset name (e.g. Kali Work)"
                   maxLength={28}
-                  className="flex-1 min-w-0 px-3 py-1.5 text-xs text-slate-100 bg-[#050608] border border-[#232a3a] rounded-lg focus:outline-none focus:border-emerald-500/70"
+                  className="ui-input flex-1 min-w-0 px-3 py-1.5 text-xs rounded-lg"
                 />
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-[#04140e] bg-emerald-400 hover:bg-emerald-300 rounded-lg transition-colors shrink-0 cursor-pointer"
+                  className="ui-btn-primary inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg transition-opacity shrink-0 cursor-pointer"
                 >
                   <Save className="w-3.5 h-3.5" />
                   Save
@@ -952,18 +1000,20 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
 
               <div className="space-y-1.5 pt-1">
                 {presets.length === 0 ? (
-                  <p className="text-[11px] text-slate-500 py-3 text-center border border-dashed border-[#1f2533] rounded-lg">
+                  <p className="text-[11px] text-[var(--ui-subtle)] py-3 text-center border border-dashed border-[var(--ui-border)] rounded-lg">
                     No saved presets yet. Save your current setup above.
                   </p>
                 ) : (
                   presets.map((p) => (
                     <div
                       key={p.id}
-                      className="flex items-center justify-between gap-2 px-3 py-2 bg-[#050608] border border-[#1f2533] rounded-lg"
+                      className="flex items-center justify-between gap-2 px-3 py-2 border border-[var(--ui-border)] bg-[var(--ui-bg)] rounded-lg"
                     >
                       <div className="min-w-0">
-                        <div className="text-xs font-medium text-slate-100 truncate">{p.name}</div>
-                        <div className="text-[10.5px] text-slate-500 font-mono truncate">
+                        <div className="text-xs font-medium text-[var(--ui-text)] truncate">
+                          {p.name}
+                        </div>
+                        <div className="text-[10.5px] text-[var(--ui-subtle)] font-mono truncate">
                           {p.config.username} · {p.config.defaultThemeId} · {p.config.chromeStyle}
                         </div>
                       </div>
@@ -974,7 +1024,7 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
                             onLoadPreset(p);
                             showStatus('ok', `Loaded "${p.name}".`);
                           }}
-                          className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 rounded-md transition-colors cursor-pointer"
+                          className="ui-btn-secondary inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-md cursor-pointer"
                         >
                           <FolderOpen className="w-3 h-3" />
                           Load
@@ -983,7 +1033,7 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
                           type="button"
                           onClick={() => onDeletePreset(p.id)}
                           aria-label={`Delete preset ${p.name}`}
-                          className="p-1 text-slate-500 hover:text-rose-400 cursor-pointer"
+                          className="p-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>

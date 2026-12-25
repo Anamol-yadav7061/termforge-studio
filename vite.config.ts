@@ -28,6 +28,38 @@ export default defineConfig(() => {
           }
         },
       },
+      // Automatically detect logo.png placed either in public/logo.png or in the repo root.
+      {
+        name: 'serve-and-copy-root-logo',
+        configureServer(server): void {
+          server.middlewares.use((req, res, next) => {
+            const urlPath = (req.url || '').split('?')[0];
+            if (urlPath !== '/logo.png') {
+              next();
+              return;
+            }
+            const publicLogo = path.resolve(__dirname, 'public/logo.png');
+            const rootLogo = path.resolve(__dirname, 'logo.png');
+            if (!fs.existsSync(publicLogo) && fs.existsSync(rootLogo)) {
+              res.setHeader('Content-Type', 'image/png');
+              res.setHeader('Cache-Control', 'no-cache');
+              fs.createReadStream(rootLogo).pipe(res);
+              return;
+            }
+            next();
+          });
+        },
+        closeBundle(error?: Error): void {
+          if (error) {
+            return;
+          }
+          const rootLogo = path.resolve(__dirname, 'logo.png');
+          const distLogo = path.resolve(__dirname, 'dist/logo.png');
+          if (fs.existsSync(rootLogo) && !fs.existsSync(distLogo)) {
+            fs.copyFileSync(rootLogo, distLogo);
+          }
+        },
+      },
     ],
     // Pre-bundle pre-installed React hook libraries at boot so lazy discovery
     // with HMR disabled cannot split React across mismatched .vite/deps hashes.

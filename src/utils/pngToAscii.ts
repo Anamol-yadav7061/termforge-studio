@@ -52,8 +52,8 @@ export function convertCanvasToAscii(
   ctx.drawImage(sourceCanvas, 0, 0, targetW, targetH);
 
   const pixels = ctx.getImageData(0, 0, targetW, targetH).data;
-  const brightnessOffset = (options.brightness ?? 0) * 2.1;
-  const contrastVal = options.contrast ?? 10;
+  const brightnessOffset = Math.max(-100, Math.min(100, options.brightness ?? 0)) * 2.1;
+  const contrastVal = Math.max(-200, Math.min(200, options.contrast ?? 10));
   const contrastFactor = (259 * (contrastVal + 255)) / (255 * (259 - contrastVal));
 
   const lines: string[] = [];

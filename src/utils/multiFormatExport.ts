@@ -10,11 +10,19 @@ function getBannerLines(config: TerminalConfig): string[] {
 }
 
 function escapePy(str: string): string {
-  return str.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+  return str
+    .replace(/\\/g, '\\\\')
+    .replace(/"/g, '\\"')
+    .replace(/\r/g, '\\r')
+    .replace(/\n/g, '\\n');
 }
 
 function escapeCpp(str: string): string {
-  return str.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+  return str
+    .replace(/\\/g, '\\\\')
+    .replace(/"/g, '\\"')
+    .replace(/\r/g, '\\r')
+    .replace(/\n/g, '\\n');
 }
 
 function escapeSh(str: string): string {
@@ -211,7 +219,7 @@ def show_info():
     ${config.infoModules.os ? 'rows.append(("os", f"{platform.system()} {platform.release()}"))' : ''}
     ${config.infoModules.cpu ? 'rows.append(("cpu", f"{platform.machine()} ({os.cpu_count() or 1} cores)"))' : ''}
     ${config.infoModules.shell ? 'rows.append(("python", platform.python_version()))' : ''}
-    ${config.infoModules.storage ? 'du = shutil.disk_usage(os.path.expanduser("~")); rows.append(("storage", f"{du.used // (1024**3)}G / {du.total // (1024**3)}G"))' : ''}
+    ${config.infoModules.storage ? 'try:\n        du = shutil.disk_usage(os.path.expanduser("~"))\n        rows.append(("storage", f"{du.used // (1024**3)}G / {du.total // (1024**3)}G"))\n    except Exception:\n        pass' : ''}
     rows.extend(CUSTOM_FIELDS)
     print()
     for k, v in rows:
@@ -296,7 +304,7 @@ int main() {
         sleep_ms(DELAY_MS);
     }
 
-    std::printf("\\n  \\033[${theme.ansiPrimary}m[ ${escapeCpp(theme.name)} ]\\033[0m  \\033[90m${escapeCpp(config.username)} ${escapeCpp(config.promptSymbol)}\\033[0m\\n");
+    std::printf("\\n  \\033[${theme.ansiPrimary}m[ %s ]\\033[0m  \\033[90m%s %s\\033[0m\\n", "${escapeCpp(theme.name)}", "${escapeCpp(config.username)}", "${escapeCpp(config.promptSymbol)}");
     std::printf("  \\033[${theme.ansiAccent}m▁▂▃▄▅▆▇█▇▆▅▄▃▂▁▂▃▄▅▆▇█▇▆▅▄▃▂▁▂▃▄▅▆▇█\\033[0m\\n\\n");
     std::printf("  \\033[90m%-10s\\033[0m %s\\n", "user", "${escapeCpp(config.username)}");
     std::printf("  \\033[90m%-10s\\033[0m %s\\n", "theme", "${escapeCpp(theme.name)}");
@@ -347,7 +355,7 @@ for line in "\${ART[@]}"; do
   i=$((i + 1))
 done`}
 
-printf '\\n  \\033[${theme.ansiPrimary}m[ ${escapeSh(theme.name)} ]\\033[0m  \\033[90m${escapeSh(config.username)} ${escapeSh(config.promptSymbol)}\\033[0m\\n'
+printf '\\n  \\033[${theme.ansiPrimary}m[ %s ]\\033[0m  \\033[90m%s %s\\033[0m\\n' '${escapeSh(theme.name)}' '${escapeSh(config.username)}' '${escapeSh(config.promptSymbol)}'
 printf '  \\033[${theme.ansiAccent}m▁▂▃▄▅▆▇█▇▆▅▄▃▂▁▂▃▄▅▆▇█▇▆▅▄▃▂▁▂▃▄▅▆▇█\\033[0m\\n\\n'
 printf '  \\033[90m%-10s\\033[0m %s\\n' 'user' '${escapeSh(config.username)}'
 ${config.infoModules.battery ? `

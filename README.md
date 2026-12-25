@@ -25,9 +25,9 @@
   <a href="https://github.com/Anamol-yadav7061">
     <img src="https://img.shields.io/badge/GitHub-Anamol--yadav7061-0e1117?style=flat-square&logo=github&logoColor=white" alt="GitHub" />
   </a>
-  <img src="https://img.shields.io/badge/OS-Termux%20%7C%20Linux%20%7C%20Kali%20%7C%20Windows%20%7C%20macOS-10b981?style=flat-square" alt="Supported OS" />
-  <img src="https://img.shields.io/badge/Exports-.sh%20%7C%20.py%20%7C%20.cpp%20%7C%20.ps1%20%7C%20.zip-60a5fa?style=flat-square" alt="Export Formats" />
-  <img src="https://img.shields.io/badge/Languages-English%20%7C%20%E0%A4%B9%E0%A4%BF%E0%A4%A8%E0%A5%8D%E0%A4%A6%E0%A5%80-22ff66?style=flat-square" alt="Languages" />
+  <img src="https://img.shields.io/badge/OS-Termux%20%7C%20Linux%20%7C%20Kali%20%7C%20Windows%20%7C%20macOS-374151?style=flat-square" alt="Supported OS" />
+  <img src="https://img.shields.io/badge/Exports-.sh%20%7C%20.py%20%7C%20.cpp%20%7C%20.ps1%20%7C%20.zip-4b5563?style=flat-square" alt="Export Formats" />
+  <img src="https://img.shields.io/badge/Languages-English%20%7C%20%E0%A4%B9%E0%A4%BF%E0%A4%A8%E0%A5%8D%E0%A4%A6%E0%A5%80-6b7280?style=flat-square" alt="Languages" />
 </div>
 
 ---
@@ -47,7 +47,7 @@ This 20-second looping animation walks through every step — choosing your lang
 | Feature | Description |
 | :--- | :--- |
 | **Bilingual Interface (`EN` / `हिन्दी`)** | Switch seamlessly between **English** and **pure Hindi (Devanagari)** anywhere on the site and in the GitHub README (`README.md` ↔ `README.hi.md`). |
-| **3 Website Modes** | **Normal Mode** (Emerald AMOLED), **Hacker Mode** (Phosphor Matrix Green), and **Developer Mode** (Cobalt Blue). |
+| **Neutral Dark & Light Mode** | Calm, steady Dark Charcoal Gray and opposite Light Mode toggle across the entire site. Hacker/Developer/Normal styles are included inside exported terminal files. |
 | **Always-Open Picture & Drawing Studio** | Upload PNG/JPG/WebP images **or draw directly on the interactive HTML5 canvas**. |
 | **Complete Drawing & Editing Tools** | Brush, Eraser, Line, Rectangle/Box, Circle, Text Stamp, Symbol Stamps (`★`, `◆`, `⚡`, `♥`, `>_`, `#`, `@`, `✦`, `♛`), Undo/Redo, Flip, and Rotate 90°. |
 | **Real-Time Image Filters** | Brightness, Contrast, Invert, Grayscale, and direct **Save PNG** export. |

@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
   Check,
@@ -6,13 +6,14 @@ import {
   Copy,
   ExternalLink,
   Mail,
+  Moon,
   Search,
-  Upload,
-  Trash2,
+  Sun,
 } from 'lucide-react';
 import { OWNER_PROFILE, SOCIAL_LINKS, TECH_CATEGORIES, TECH_STACK } from '../data/profile';
 import { UiStrings } from '../data/i18n';
-import { DeviceTarget, SiteMode, TechItem, TerminalConfig, UiLanguage } from '../types/config';
+import { DeviceTarget, TechItem, TerminalConfig, UiLanguage, UiTheme } from '../types/config';
+import { copyToClipboard } from '../utils/clipboard';
 import { LiveTerminalPreview } from './LiveTerminalPreview';
 
 export interface SkillLevel {
@@ -35,14 +36,11 @@ export const DEFAULT_SKILLS: SkillLevel[] = [
 
 interface HeroSectionProps {
   lang: UiLanguage;
-  siteMode: SiteMode;
+  uiTheme: UiTheme;
   strings: UiStrings;
   config: TerminalConfig;
-  profilePhoto: string | null;
   onSetLang: (lang: UiLanguage) => void;
-  onSetSiteMode: (mode: SiteMode) => void;
-  onUploadPhoto: (dataUrl: string) => void;
-  onRemovePhoto: () => void;
+  onSetUiTheme: (theme: UiTheme) => void;
   onSelectTheme: (id: string) => void;
   onSelectDevice: (device: DeviceTarget) => void;
   onJumpToStudio: () => void;
@@ -51,89 +49,66 @@ interface HeroSectionProps {
 
 export const HeroSection: React.FC<HeroSectionProps> = ({
   lang,
-  siteMode,
+  uiTheme,
   strings,
   config,
-  profilePhoto,
   onSetLang,
-  onSetSiteMode,
-  onUploadPhoto,
-  onRemovePhoto,
+  onSetUiTheme,
   onSelectTheme,
   onSelectDevice,
   onJumpToStudio,
   onJumpToLinks,
 }) => {
-  const fileRef = useRef<HTMLInputElement>(null);
-  const [photoError, setPhotoError] = useState<string | null>(null);
-
-  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      setPhotoError(lang === 'hi' ? 'कृपया PNG या JPG फ़ाइल चुनें।' : 'Please select a PNG or JPG image.');
-      return;
-    }
-    if (file.size > 3.5 * 1024 * 1024) {
-      setPhotoError(lang === 'hi' ? 'फ़ाइल का आकार 3.5 MB से कम रखें।' : 'Please keep image size under 3.5 MB.');
-      return;
-    }
-    setPhotoError(null);
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        onUploadPhoto(reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
-    e.target.value = '';
-  };
-
-  const modeOptions: { id: SiteMode; label: string }[] = [
-    { id: 'normal', label: strings.modes.normal },
-    { id: 'hacker', label: strings.modes.hacker },
-    { id: 'dev', label: strings.modes.dev },
-  ];
+  const [logoMissing, setLogoMissing] = useState(false);
+  const logoSrc = `${import.meta.env.BASE_URL}logo.png`;
 
   return (
     <section className="pt-8 sm:pt-12 pb-10">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
-        {/* Left: Profile Identity + PNG Photo Upload + CTAs */}
+        {/* Left: Profile Identity + Controls */}
         <div className="lg:col-span-6 flex flex-col justify-between gap-6">
           <div className="space-y-5">
-            {/* Eyebrow + Site Mode & Language Switchers */}
-            <div className="flex flex-wrap items-center justify-between gap-2.5">
+            {/* Dark/Light Toggle & Language Switcher */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div
-                className="inline-flex items-center p-0.5 bg-[#0e1117] border border-[#1f2533] rounded-lg overflow-x-auto max-w-full"
+                className="inline-flex items-center p-0.5 ui-card rounded-lg shrink-0"
                 role="group"
-                aria-label="Site mode switcher"
+                aria-label="Theme switcher"
               >
-                {modeOptions.map((m) => {
-                  const active = siteMode === m.id;
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => onSetSiteMode(m.id)}
-                      className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                        active
-                          ? 'bg-[#1b2230] text-slate-50'
-                          : 'text-slate-400 hover:text-slate-200'
-                      }`}
-                      style={active ? { color: 'var(--site-accent)' } : undefined}
-                    >
-                      {m.label}
-                    </button>
-                  );
-                })}
+                <button
+                  type="button"
+                  onClick={() => onSetUiTheme('dark')}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                    uiTheme === 'dark'
+                      ? 'bg-[var(--ui-active-bg)] text-[var(--ui-active-text)]'
+                      : 'text-[var(--ui-muted)] hover:text-[var(--ui-text)]'
+                  }`}
+                >
+                  <Moon className="w-3.5 h-3.5" />
+                  {strings.theme.dark}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onSetUiTheme('light')}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                    uiTheme === 'light'
+                      ? 'bg-[var(--ui-active-bg)] text-[var(--ui-active-text)]'
+                      : 'text-[var(--ui-muted)] hover:text-[var(--ui-text)]'
+                  }`}
+                >
+                  <Sun className="w-3.5 h-3.5" />
+                  {strings.theme.light}
+                </button>
               </div>
 
-              <div className="inline-flex items-center p-0.5 bg-[#0e1117] border border-[#1f2533] rounded-lg shrink-0">
+              <div className="inline-flex items-center p-0.5 ui-card rounded-lg shrink-0">
                 <button
                   type="button"
                   onClick={() => onSetLang('hi')}
                   className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
-                    lang === 'hi' ? 'bg-[#1e2534] text-slate-100' : 'text-slate-400 hover:text-slate-200'
+                    lang === 'hi'
+                      ? 'bg-[var(--ui-active-bg)] text-[var(--ui-active-text)]'
+                      : 'text-[var(--ui-muted)] hover:text-[var(--ui-text)]'
                   }`}
                 >
                   हिन्दी
@@ -142,7 +117,9 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                   type="button"
                   onClick={() => onSetLang('en')}
                   className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
-                    lang === 'en' ? 'bg-[#1e2534] text-slate-100' : 'text-slate-400 hover:text-slate-200'
+                    lang === 'en'
+                      ? 'bg-[var(--ui-active-bg)] text-[var(--ui-active-text)]'
+                      : 'text-[var(--ui-muted)] hover:text-[var(--ui-text)]'
                   }`}
                 >
                   EN
@@ -150,88 +127,50 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               </div>
             </div>
 
-            <p
-              className="text-xs sm:text-sm font-medium"
-              style={{ color: 'var(--site-accent)' }}
-            >
+            <p className="text-xs sm:text-sm font-medium text-[var(--ui-muted)]">
               {strings.hero.eyebrow}
             </p>
 
-            {/* Avatar / PNG Upload Row + Name */}
+            {/* Auto-detected Profile Photo (logo.png) + Name */}
             <div className="flex items-center gap-5">
-              <div className="relative group shrink-0">
-                {profilePhoto ? (
+              <div className="shrink-0">
+                {!logoMissing ? (
                   <img
-                    src={profilePhoto}
+                    src={logoSrc}
                     alt={OWNER_PROFILE.fullName}
-                    className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl object-cover border bg-[#0e1117]"
-                    style={{ borderColor: 'var(--site-accent-border)' }}
+                    referrerPolicy="no-referrer"
+                    onError={() => setLogoMissing(true)}
+                    className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl object-cover border border-[var(--border)] bg-[var(--surface)]"
                   />
                 ) : (
                   <div
-                    className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl border border-[#242c3d] bg-[#0e1117] flex items-center justify-center text-2xl sm:text-3xl font-bold tracking-tight"
-                    style={{ fontFamily: 'var(--font-display)', color: 'var(--site-accent)' }}
+                    className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl ui-card flex items-center justify-center text-2xl sm:text-3xl font-bold text-[var(--text-primary)] tracking-tight"
+                    style={{ fontFamily: 'var(--font-display)' }}
                   >
                     AKY
                   </div>
                 )}
-                <button
-                  type="button"
-                  onClick={() => fileRef.current?.click()}
-                  title={lang === 'hi' ? 'PNG या JPG फ़ोटो अपलोड करें' : 'Upload PNG/JPG profile photo'}
-                  aria-label="Upload profile photo"
-                  className="absolute -bottom-2 -right-2 w-8 h-8 rounded-lg bg-[#141923] hover:bg-[#1f2737] text-slate-200 border border-[#2a3347] flex items-center justify-center transition-colors cursor-pointer"
-                >
-                  <Upload className="w-3.5 h-3.5" style={{ color: 'var(--site-accent)' }} />
-                </button>
-                <input
-                  ref={fileRef}
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  onChange={handlePhotoChange}
-                  className="hidden"
-                />
               </div>
 
               <div className="min-w-0 space-y-1.5">
                 <h1
-                  className="text-3xl sm:text-5xl font-bold tracking-tight text-slate-50 text-balance leading-[1.12]"
+                  className="text-3xl sm:text-5xl font-bold tracking-tight text-[var(--text-primary)] text-balance leading-[1.12]"
                   style={{ fontFamily: 'var(--font-display)' }}
                 >
                   {strings.hero.title}
                 </h1>
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
-                  <button
-                    type="button"
-                    onClick={() => fileRef.current?.click()}
-                    className="font-medium cursor-pointer hover:opacity-80 transition-opacity"
-                    style={{ color: 'var(--site-accent)' }}
-                  >
-                    {profilePhoto
-                      ? lang === 'hi' ? 'फ़ोटो बदलें (PNG/JPG)' : 'Change photo (PNG/JPG)'
-                      : lang === 'hi' ? 'PNG फ़ोटो अपलोड करें' : 'Upload PNG photo'}
-                  </button>
-                  {profilePhoto && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <button
-                        type="button"
-                        onClick={onRemovePhoto}
-                        className="inline-flex items-center gap-1 text-slate-500 hover:text-rose-400 cursor-pointer"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                        {lang === 'hi' ? 'हटाएँ' : 'Remove'}
-                      </button>
-                    </>
-                  )}
-                </div>
-                {photoError && (
-                  <p className="text-xs text-rose-400">{photoError}</p>
-                )}
+                <a
+                  href={`https://github.com/${OWNER_PROFILE.githubUsername}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-block text-xs font-mono text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+                >
+                  @{OWNER_PROFILE.githubUsername}
+                </a>
               </div>
             </div>
 
-            <p className="text-base text-slate-300 leading-relaxed max-w-xl">
+            <p className="text-base text-[var(--ui-muted)] leading-relaxed max-w-xl">
               {strings.hero.lead}
             </p>
           </div>
@@ -240,8 +179,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             <button
               type="button"
               onClick={onJumpToStudio}
-              className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-[#04100b] hover:opacity-90 rounded-lg transition-opacity whitespace-nowrap cursor-pointer"
-              style={{ backgroundColor: 'var(--site-accent)' }}
+              className="ui-btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-lg transition-opacity whitespace-nowrap cursor-pointer"
             >
               {strings.hero.primaryCta}
               <ArrowDown className="w-4 h-4" />
@@ -249,15 +187,15 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             <button
               type="button"
               onClick={onJumpToLinks}
-              className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-slate-100 bg-[#0e1117] hover:bg-[#171c27] border border-[#242c3e] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+              className="ui-btn-secondary inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer"
             >
               {strings.hero.secondaryCta}
             </button>
           </div>
         </div>
 
-        {/* Right: Matching-height Live Terminal Showcase */}
-        <div className="lg:col-span-6 flex flex-col">
+        {/* Right: Calm, Static Live Terminal Showcase */}
+        <div className="lg:col-span-6 flex flex-col min-w-0">
           <LiveTerminalPreview
             config={config}
             onSelectTheme={onSelectTheme}
@@ -267,17 +205,17 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         </div>
       </div>
 
-      {/* Full-width Focus Strip below Hero Split */}
-      <div className="mt-8 pt-6 border-t border-[#1a202c] grid grid-cols-2 lg:grid-cols-4 gap-6">
+      {/* Full-width Focus Strip */}
+      <div className="mt-8 pt-6 border-t border-[var(--ui-border)] grid grid-cols-2 lg:grid-cols-4 gap-6">
         {strings.hero.stats.map((st) => (
-          <div key={st.value} className="space-y-1">
+          <div key={`${st.value}-${st.label}`} className="space-y-1">
             <div
-              className="text-2xl font-bold text-slate-100 tabular-nums"
+              className="text-2xl font-bold text-[var(--ui-text)] tabular-nums"
               style={{ fontFamily: 'var(--font-display)' }}
             >
               {st.value}
             </div>
-            <div className="text-xs text-slate-400">{st.label}</div>
+            <div className="text-xs text-[var(--ui-muted)]">{st.label}</div>
           </div>
         ))}
       </div>
@@ -291,27 +229,24 @@ interface AboutSectionProps {
 }
 
 export const AboutSection: React.FC<AboutSectionProps> = ({ lang, strings }) => (
-  <section id="about" className="py-12 border-t border-[#1a202c] space-y-6">
+  <section id="about" className="py-12 border-t border-[var(--ui-border)] space-y-6">
     <div className="max-w-2xl">
       <h2
-        className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-50"
+        className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--ui-text)]"
         style={{ fontFamily: 'var(--font-display)' }}
       >
         {strings.about.heading}
       </h2>
-      <p className="text-sm text-slate-400 mt-1.5">{strings.about.subheading}</p>
+      <p className="text-sm text-[var(--ui-muted)] mt-1.5">{strings.about.subheading}</p>
     </div>
 
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-6 pt-2">
       {OWNER_PROFILE.aboutItems.map((item, idx) => (
-        <div key={item.id} className="border-t border-[#1f2533] pt-4 space-y-1.5">
-          <div
-            className="text-xs font-mono tabular-nums"
-            style={{ color: 'var(--site-accent)' }}
-          >
+        <div key={item.id} className="border-t border-[var(--ui-border)] pt-4 space-y-1.5">
+          <div className="text-xs font-mono text-[var(--ui-muted)] tabular-nums">
             0{idx + 1}. {lang === 'hi' ? item.labelHi : item.labelEn}
           </div>
-          <p className="text-sm text-slate-300 leading-relaxed">
+          <p className="text-sm text-[var(--ui-text)] leading-relaxed">
             {lang === 'hi' ? item.textHi : item.textEn}
           </p>
         </div>
@@ -346,40 +281,37 @@ export const TechStackSection: React.FC<TechStackSectionProps> = ({
   }, [category, query]);
 
   return (
-    <section id="stack" className="py-12 border-t border-[#1a202c] space-y-10">
-      {/* Read-only Skill Proficiency Bars (Python, JS, Java, C++, Security...) */}
+    <section id="stack" className="py-12 border-t border-[var(--ui-border)] space-y-10">
+      {/* Skill Proficiency Bars */}
       <div className="space-y-5">
         <div>
           <h2
-            className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-50"
+            className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--ui-text)]"
             style={{ fontFamily: 'var(--font-display)' }}
           >
             {strings.stack.skillsHeading}
           </h2>
-          <p className="text-sm text-slate-400 mt-1">
+          <p className="text-sm text-[var(--ui-muted)] mt-1">
             {strings.stack.skillsSubheading}
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-5 p-5 sm:p-6 rounded-xl bg-[#0e1117] border border-[#1f2533]">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-5 p-5 sm:p-6 rounded-xl ui-card">
           {skills.map((skill) => (
             <div key={skill.id} className="space-y-2">
               <div className="flex items-baseline justify-between gap-2">
-                <div className="min-w-0">
-                  <span className="text-sm font-semibold text-slate-100">{skill.name}</span>
-                  <span className="text-xs text-slate-500 ml-2">{skill.category}</span>
+                <div className="min-w-0 truncate">
+                  <span className="text-sm font-semibold text-[var(--ui-text)]">{skill.name}</span>
+                  <span className="text-xs text-[var(--ui-subtle)] ml-2">{skill.category}</span>
                 </div>
-                <span
-                  className="text-xs font-mono font-semibold tabular-nums shrink-0"
-                  style={{ color: 'var(--site-accent)' }}
-                >
+                <span className="text-xs font-mono font-semibold text-[var(--ui-text)] tabular-nums shrink-0">
                   {skill.level}%
                 </span>
               </div>
-              <div className="h-2 w-full bg-[#1a202e] rounded-full overflow-hidden">
+              <div className="h-2 w-full bg-[var(--ui-surface-2)] rounded-full overflow-hidden">
                 <div
-                  className="h-full rounded-full transition-[width] duration-500"
-                  style={{ width: `${skill.level}%`, backgroundColor: 'var(--site-accent)' }}
+                  className="h-full bg-[var(--ui-text)] rounded-full"
+                  style={{ width: `${skill.level}%` }}
                 />
               </div>
             </div>
@@ -392,20 +324,20 @@ export const TechStackSection: React.FC<TechStackSectionProps> = ({
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
             <h3
-              className="text-xl sm:text-2xl font-bold tracking-tight text-slate-50"
+              className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--ui-text)]"
               style={{ fontFamily: 'var(--font-display)' }}
             >
               {strings.stack.heading}
             </h3>
-            <p className="text-sm text-slate-400 mt-1">{strings.stack.subheading}</p>
+            <p className="text-sm text-[var(--ui-muted)] mt-1">{strings.stack.subheading}</p>
           </div>
-          <div className="text-xs text-slate-400 tabular-nums shrink-0">
+          <div className="text-xs text-[var(--ui-muted)] tabular-nums shrink-0">
             {filtered.length} {strings.stack.showingLabel}
           </div>
         </div>
 
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="flex items-center gap-1 p-1 bg-[#0e1117] border border-[#1f2533] rounded-lg overflow-x-auto max-w-full">
+          <div className="flex items-center gap-1 p-1 ui-card rounded-lg overflow-x-auto max-w-full">
             {TECH_CATEGORIES.map((cat) => (
               <button
                 key={cat.id}
@@ -413,8 +345,8 @@ export const TechStackSection: React.FC<TechStackSectionProps> = ({
                 onClick={() => setCategory(cat.id)}
                 className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   category === cat.id
-                    ? 'bg-[#1c2331] text-slate-100'
-                    : 'text-slate-400 hover:text-slate-200'
+                    ? 'bg-[var(--ui-active-bg)] text-[var(--ui-active-text)]'
+                    : 'text-[var(--ui-muted)] hover:text-[var(--ui-text)]'
                 }`}
               >
                 {lang === 'hi' ? cat.labelHi : cat.labelEn}
@@ -423,24 +355,27 @@ export const TechStackSection: React.FC<TechStackSectionProps> = ({
           </div>
 
           <div className="relative w-full md:w-64">
-            <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 text-[var(--ui-subtle)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={strings.stack.searchPlaceholder}
-              className="w-full pl-9 pr-3 py-2 text-xs text-slate-200 placeholder-slate-500 bg-[#0e1117] border border-[#1f2533] rounded-lg focus:outline-none focus:border-emerald-500/60"
+              className="ui-input w-full pl-9 pr-3 py-2 text-xs rounded-lg"
             />
           </div>
         </div>
 
         {filtered.length === 0 ? (
-          <div className="p-8 text-center rounded-xl bg-[#0e1117] border border-[#1f2533] space-y-3">
-            <p className="text-sm text-slate-400">{strings.stack.emptyText}</p>
+          <div className="p-8 text-center rounded-xl ui-card space-y-3">
+            <p className="text-sm text-[var(--ui-muted)]">{strings.stack.emptyText}</p>
             <button
               type="button"
-              onClick={() => { setQuery(''); setCategory('all'); }}
-              className="px-4 py-1.5 text-xs font-medium text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 rounded-lg cursor-pointer"
+              onClick={() => {
+                setQuery('');
+                setCategory('all');
+              }}
+              className="ui-btn-secondary px-4 py-1.5 text-xs font-medium rounded-lg cursor-pointer"
             >
               {strings.stack.resetFilter}
             </button>
@@ -450,10 +385,10 @@ export const TechStackSection: React.FC<TechStackSectionProps> = ({
             {filtered.map((item) => (
               <div
                 key={item.name}
-                className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg bg-[#0e1117] border border-[#1f2533]"
+                className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg ui-card min-w-0"
               >
-                <span className="text-sm font-medium text-slate-100 truncate">{item.name}</span>
-                <span className="text-[11px] font-mono text-slate-500 capitalize shrink-0">
+                <span className="text-sm font-medium text-[var(--ui-text)] truncate">{item.name}</span>
+                <span className="text-[11px] font-mono text-[var(--ui-subtle)] capitalize shrink-0">
                   {item.category}
                 </span>
               </div>
@@ -467,63 +402,78 @@ export const TechStackSection: React.FC<TechStackSectionProps> = ({
 
 interface LinksSectionProps {
   strings: UiStrings;
+  uiTheme: UiTheme;
 }
 
-export const LinksSection: React.FC<LinksSectionProps> = ({ strings }) => {
+export const LinksSection: React.FC<LinksSectionProps> = ({ strings, uiTheme }) => {
   const [copiedEmail, setCopiedEmail] = useState(false);
   const [failedStats, setFailedStats] = useState<Record<string, boolean>>({});
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const handleCopyEmail = async () => {
-    await navigator.clipboard.writeText(OWNER_PROFILE.email);
+    const ok = await copyToClipboard(OWNER_PROFILE.email);
+    if (!ok) return;
     setCopiedEmail(true);
-    window.setTimeout(() => setCopiedEmail(false), 1800);
+    if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = window.setTimeout(() => setCopiedEmail(false), 1800);
   };
+
+  const isDark = uiTheme === 'dark';
+  const statBg = isDark ? '0A0A0A' : 'FFFFFF';
+  const statTitle = isDark ? 'F5F5F5' : '171717';
+  const statText = isDark ? 'A3A3A3' : '525252';
+  const statAccent = isDark ? 'D4D4D4' : '262626';
 
   const statCards = [
     {
       id: 'stats',
       alt: 'Anmol GitHub Stats',
-      src: `https://github-readme-stats.shion.dev/api?username=${OWNER_PROFILE.githubUsername}&theme=dark&hide_border=true&include_all_commits=true&bg_color=0e1117`,
+      src: `https://github-readme-stats.shion.dev/api?username=${OWNER_PROFILE.githubUsername}&hide_border=true&include_all_commits=true&bg_color=${statBg}&title_color=${statTitle}&text_color=${statText}&icon_color=${statAccent}`,
     },
     {
       id: 'streak',
       alt: 'Anmol GitHub Streak',
-      src: `https://streak-stats.demolab.com/?user=${OWNER_PROFILE.githubUsername}&theme=dark&hide_border=true&background=0e1117`,
+      src: `https://streak-stats.demolab.com/?user=${OWNER_PROFILE.githubUsername}&hide_border=true&background=${statBg}&ring=${statAccent}&fire=${statTitle}&currStreakLabel=${statTitle}&sideLabels=${statText}&currStreakNum=${statTitle}&sideNums=${statTitle}&dates=${statText}`,
     },
     {
       id: 'langs',
       alt: 'Anmol Top Languages',
-      src: `https://github-readme-stats.shion.dev/api/top-langs/?username=${OWNER_PROFILE.githubUsername}&theme=dark&hide_border=true&layout=compact&bg_color=0e1117`,
+      src: `https://github-readme-stats.shion.dev/api/top-langs/?username=${OWNER_PROFILE.githubUsername}&hide_border=true&layout=compact&bg_color=${statBg}&title_color=${statTitle}&text_color=${statText}`,
     },
   ];
 
   return (
-    <section id="links" className="py-12 border-t border-[#1a202c] space-y-10">
-      {/* Social, Contact & Support Links */}
+    <section id="links" className="py-12 border-t border-[var(--ui-border)] space-y-10">
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div className="max-w-2xl">
             <h2
-              className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-50"
+              className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--ui-text)]"
               style={{ fontFamily: 'var(--font-display)' }}
             >
               {strings.links.heading}
             </h2>
-            <p className="text-sm text-slate-400 mt-1.5">{strings.links.subheading}</p>
+            <p className="text-sm text-[var(--ui-muted)] mt-1.5">{strings.links.subheading}</p>
           </div>
           <button
             type="button"
             onClick={handleCopyEmail}
-            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-slate-100 bg-[#0e1117] hover:bg-[#171c27] border border-[#242c3e] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer self-start sm:self-auto"
+            className="ui-btn-secondary inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer self-start sm:self-auto"
           >
             {copiedEmail ? (
               <>
-                <Check className="w-3.5 h-3.5 text-emerald-400" />
+                <Check className="w-3.5 h-3.5" />
                 {strings.links.copiedEmail}
               </>
             ) : (
               <>
-                <Copy className="w-3.5 h-3.5 text-emerald-400" />
+                <Copy className="w-3.5 h-3.5" />
                 {strings.links.copyEmail}
               </>
             )}
@@ -537,33 +487,33 @@ export const LinksSection: React.FC<LinksSectionProps> = ({ strings }) => {
               href={link.url}
               target={link.isEmail ? undefined : '_blank'}
               rel={link.isEmail ? undefined : 'noopener noreferrer'}
-              className="group flex items-center justify-between gap-3 p-4 rounded-xl bg-[#0e1117] hover:bg-[#141923] border border-[#1f2533] hover:border-[#2e384e] transition-colors"
+              className="group ui-card hover:bg-[var(--ui-surface-2)] flex items-center justify-between gap-3 p-4 rounded-xl transition-colors"
             >
               <div className="min-w-0 space-y-0.5">
                 <div className="flex items-center gap-2">
-                  {link.id === 'email' && <Mail className="w-4 h-4 text-emerald-400 shrink-0" />}
-                  {link.id === 'coffee' && <Coffee className="w-4 h-4 text-amber-300 shrink-0" />}
-                  <span className="text-sm font-semibold text-slate-100 truncate">
+                  {link.id === 'email' && <Mail className="w-4 h-4 text-[var(--ui-text)] shrink-0" />}
+                  {link.id === 'coffee' && <Coffee className="w-4 h-4 text-[var(--ui-text)] shrink-0" />}
+                  <span className="text-sm font-semibold text-[var(--ui-text)] truncate">
                     {link.name}
                   </span>
                 </div>
-                <div className="text-xs font-mono text-slate-400 truncate">
+                <div className="text-xs font-mono text-[var(--ui-muted)] truncate">
                   {link.handle}
                 </div>
               </div>
-              <ExternalLink className="w-4 h-4 text-slate-500 group-hover:text-emerald-400 shrink-0 transition-colors" />
+              <ExternalLink className="w-4 h-4 text-[var(--ui-subtle)] group-hover:text-[var(--ui-text)] shrink-0 transition-colors" />
             </a>
           ))}
         </div>
 
-        <p className="text-xs text-slate-500">{strings.links.supportNote}</p>
+        <p className="text-xs text-[var(--ui-subtle)]">{strings.links.supportNote}</p>
       </div>
 
-      {/* GitHub Stats Cards with Graceful Fallback */}
+      {/* GitHub Stats Cards */}
       <div className="space-y-4">
         <div className="flex items-center justify-between gap-3">
           <h3
-            className="text-lg font-semibold text-slate-100"
+            className="text-lg font-semibold text-[var(--ui-text)]"
             style={{ fontFamily: 'var(--font-display)' }}
           >
             {strings.links.statsHeading}
@@ -572,7 +522,7 @@ export const LinksSection: React.FC<LinksSectionProps> = ({ strings }) => {
             href={`https://github.com/${OWNER_PROFILE.githubUsername}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-xs font-mono text-emerald-400 hover:text-emerald-300"
+            className="text-xs font-mono text-[var(--ui-muted)] hover:text-[var(--ui-text)]"
           >
             @{OWNER_PROFILE.githubUsername} ↗
           </a>
@@ -583,15 +533,15 @@ export const LinksSection: React.FC<LinksSectionProps> = ({ strings }) => {
             failedStats[card.id] ? (
               <div
                 key={card.id}
-                className="flex flex-col items-center justify-center p-6 rounded-xl bg-[#0e1117] border border-[#1f2533] text-center gap-2 min-h-[140px]"
+                className="ui-card flex flex-col items-center justify-center p-6 rounded-xl text-center gap-2 min-h-[140px]"
               >
-                <span className="text-sm font-semibold text-slate-200">{card.alt}</span>
-                <span className="text-xs text-slate-500">{strings.links.statsFallback}</span>
+                <span className="text-sm font-semibold text-[var(--ui-text)]">{card.alt}</span>
+                <span className="text-xs text-[var(--ui-muted)]">{strings.links.statsFallback}</span>
               </div>
             ) : (
               <div
                 key={card.id}
-                className="rounded-xl overflow-hidden bg-[#0e1117] border border-[#1f2533] flex items-center justify-center p-2 min-h-[140px]"
+                className="rounded-xl overflow-hidden bg-[var(--bg-tertiary)] border border-[var(--border)] flex items-center justify-center p-2 min-h-[140px]"
               >
                 <img
                   src={card.src}
@@ -601,7 +551,7 @@ export const LinksSection: React.FC<LinksSectionProps> = ({ strings }) => {
                   onError={() =>
                     setFailedStats((prev) => ({ ...prev, [card.id]: true }))
                   }
-                  className="max-w-full h-auto rounded-lg"
+                  className="max-w-full h-auto rounded-lg grayscale"
                 />
               </div>
             )

@@ -1,5 +1,5 @@
 export type UiLanguage = 'hi' | 'en';
-export type SiteMode = 'normal' | 'hacker' | 'dev';
+export type UiTheme = 'dark' | 'light';
 export type AsciiCharset = 'hash' | 'blocks' | 'detailed' | 'binary';
 
 export type DeviceTarget = 'termux' | 'linux' | 'kali' | 'windows' | 'macos';

@@ -100,11 +100,14 @@ export const ThemeGrid: React.FC<ThemeGridProps> = ({
     <section className="flex flex-col gap-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-semibold tracking-tight text-slate-100" style={{ fontFamily: 'var(--font-display)' }}>
+          <h2
+            className="text-xl font-semibold tracking-tight text-[var(--ui-text)]"
+            style={{ fontFamily: 'var(--font-display)' }}
+          >
             Terminal Theme Library
           </h2>
-          <p className="text-sm text-slate-400 mt-0.5 tabular-nums">
-            {enabledThemeIds.length} of {THEMES.length} styles included in your GitHub repository. Click any card to preview live.
+          <p className="text-sm text-[var(--ui-muted)] mt-0.5 tabular-nums">
+            {enabledThemeIds.length} of {THEMES.length} styles included in your exported file. Click any card to preview live.
           </p>
         </div>
 
@@ -112,14 +115,14 @@ export const ThemeGrid: React.FC<ThemeGridProps> = ({
           <button
             type="button"
             onClick={() => onSetAllEnabled(true)}
-            className="px-3 py-1.5 text-xs font-medium text-slate-200 bg-[#141720] hover:bg-[#1c212e] border border-[#262c3d] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="ui-btn-secondary px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             Include all 18
           </button>
           <button
             type="button"
             onClick={() => onSetAllEnabled(false)}
-            className="px-3 py-1.5 text-xs font-medium text-slate-400 hover:text-slate-200 bg-[#101217] hover:bg-[#191d28] border border-[#222735] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="ui-btn-secondary px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             Core 3 only
           </button>
@@ -128,7 +131,7 @@ export const ThemeGrid: React.FC<ThemeGridProps> = ({
 
       {/* Filters & Search */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="flex items-center gap-1 p-1 bg-[#101217] border border-[#222735] rounded-lg overflow-x-auto max-w-full">
+        <div className="ui-surface-muted flex items-center gap-1 p-1 rounded-lg overflow-x-auto max-w-full">
           {CATEGORIES.map((cat) => (
             <button
               key={cat.id}
@@ -136,8 +139,8 @@ export const ThemeGrid: React.FC<ThemeGridProps> = ({
               onClick={() => setCategory(cat.id)}
               className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 category === cat.id
-                  ? 'bg-[#1e2432] text-slate-100'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-[var(--ui-surface)] text-[var(--ui-text)] border border-[var(--ui-border)]'
+                  : 'text-[var(--ui-muted)] hover:text-[var(--ui-text)] border border-transparent'
               }`}
             >
               {cat.label}
@@ -146,13 +149,13 @@ export const ThemeGrid: React.FC<ThemeGridProps> = ({
         </div>
 
         <div className="relative w-full md:w-64">
-          <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-4 h-4 text-[var(--ui-subtle)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Filter themes or shortcuts..."
-            className="w-full pl-9 pr-3 py-2 text-xs text-slate-200 placeholder-slate-500 bg-[#101217] border border-[#222735] rounded-lg focus:outline-none focus:border-emerald-500/60"
+            className="ui-input w-full pl-9 pr-3 py-2 text-xs rounded-lg"
           />
         </div>
       </div>
@@ -174,19 +177,17 @@ export const ThemeGrid: React.FC<ThemeGridProps> = ({
                   onSelectTheme(t.id);
                 }
               }}
-              className={`group flex flex-col justify-between p-4 rounded-xl border transition-colors cursor-pointer ${
-                isActive
-                  ? 'bg-[#141923] border-emerald-500/60'
-                  : 'bg-[#101217] border-[#222735] hover:border-[#323a4f]'
+              className={`ui-card group flex flex-col justify-between p-4 rounded-xl transition-colors cursor-pointer ${
+                isActive ? '!border-[var(--ui-text)]' : 'hover:!border-[var(--ui-muted)]'
               }`}
             >
               <div className="flex items-start justify-between gap-2 mb-3">
                 <div className="min-w-0">
-                  <div className="text-sm font-semibold text-slate-100 truncate">
+                  <div className="text-sm font-semibold text-[var(--ui-text)] truncate">
                     {t.name}
                   </div>
-                  <div className="text-[11.5px] text-slate-400 mt-0.5 flex items-center gap-1.5">
-                    <span className="font-mono text-slate-300">{t.code}</span>
+                  <div className="text-[11.5px] text-[var(--ui-muted)] mt-0.5 flex items-center gap-1.5">
+                    <span className="font-mono text-[var(--ui-text)]">{t.code}</span>
                     <span aria-hidden="true">·</span>
                     <span>{t.category}</span>
                     <span aria-hidden="true">·</span>
@@ -204,17 +205,17 @@ export const ThemeGrid: React.FC<ThemeGridProps> = ({
                   aria-label={isIncluded ? `Exclude ${t.name}` : `Include ${t.name}`}
                   className={`w-6 h-6 rounded-md border flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
                     isIncluded
-                      ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-400'
-                      : 'bg-transparent border-[#2d3548] text-transparent hover:border-slate-500'
+                      ? 'bg-[var(--ui-btn-bg)] border-[var(--ui-btn-bg)] text-[var(--ui-btn-text)]'
+                      : 'bg-transparent border-[var(--ui-border)] text-transparent hover:border-[var(--ui-muted)]'
                   }`}
                 >
                   <Check className="w-3.5 h-3.5" />
                 </button>
               </div>
 
-              {/* Mini Terminal Swatch */}
+              {/* Mini Terminal Swatch (authentic theme background) */}
               <div
-                className="rounded-lg p-2.5 border border-white/[0.06] mb-3"
+                className="rounded-lg p-2.5 border border-black/15 dark:border-white/10 mb-3"
                 style={{ backgroundColor: t.bg }}
               >
                 {renderMiniPrompt(t)}
@@ -225,12 +226,18 @@ export const ThemeGrid: React.FC<ThemeGridProps> = ({
                   {[t.primary, t.secondary, t.accent, t.cursor].map((hex, i) => (
                     <span
                       key={`${t.id}-${i}`}
-                      className="w-3 h-3 rounded-full border border-white/10"
+                      className="w-3 h-3 rounded-full border border-black/15 dark:border-white/15"
                       style={{ backgroundColor: hex }}
                     />
                   ))}
                 </div>
-                <span className={`text-[11px] font-medium ${isActive ? 'text-emerald-400' : 'text-slate-500 group-hover:text-slate-300'}`}>
+                <span
+                  className={`text-[11px] font-medium ${
+                    isActive
+                      ? 'text-[var(--ui-text)]'
+                      : 'text-[var(--ui-subtle)] group-hover:text-[var(--ui-muted)]'
+                  }`}
+                >
                   {isActive ? 'Active preview' : 'Preview'}
                 </span>
               </div>

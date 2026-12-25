@@ -18,7 +18,21 @@ function escapeXml(str: string): string {
 }
 
 function escapeCppStr(str: string): string {
-  return str.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+  return str
+    .replace(/\\/g, '\\\\')
+    .replace(/"/g, '\\"')
+    .replace(/\r/g, '\\r')
+    .replace(/\n/g, '\\n');
+}
+
+function escapeShellDouble(str: string): string {
+  return str
+    .replace(/\\/g, '\\\\')
+    .replace(/"/g, '\\"')
+    .replace(/\$/g, '\\$')
+    .replace(/`/g, '\\`')
+    .replace(/\r/g, '')
+    .replace(/\n/g, ' ');
 }
 
 function escapeShellSingle(str: string): string {
@@ -611,13 +625,13 @@ function generateUserConf(config: TerminalConfig): string {
     .join('\n');
 
   return `# TermForge User Configuration (edit freely)
-USERNAME="${config.username}"
-GITHUB_USER="${config.githubUser}"
-REPO_NAME="${config.repoName}"
-WATERMARK="${config.watermark}"
+USERNAME="${escapeShellDouble(config.username)}"
+GITHUB_USER="${escapeShellDouble(config.githubUser)}"
+REPO_NAME="${escapeShellDouble(config.repoName)}"
+WATERMARK="${escapeShellDouble(config.watermark)}"
 SHOW_WATERMARK=${config.showWatermark ? 1 : 0}
-PROMPT_SYMBOL="${config.promptSymbol}"
-DEFAULT_THEME="${config.defaultThemeId}"
+PROMPT_SYMBOL="${escapeShellDouble(config.promptSymbol)}"
+DEFAULT_THEME="${escapeShellDouble(config.defaultThemeId)}"
 ANIM_3D="${config.animation3D}"
 ANIM_1D="${config.animation1D}"
 ANIM_SPEED="${config.animationSpeed}"
@@ -857,7 +871,9 @@ tf_battery_info() {
     pct="\${pm%%%}"
     pmset -g batt 2>/dev/null | grep -q 'AC Power' && state="Charging" || state="Discharging"
   fi
-  if [[ -n $pct ]]; then
+  if [[ $pct =~ ^[0-9]+$ ]]; then
+    (( pct < 0 )) && pct=0
+    (( pct > 100 )) && pct=100
     local filled=$(( pct / 10 )) empty=$(( 10 - pct / 10 ))
     local bar="$(printf '█%.0s' $(seq 1 $filled 2>/dev/null))$(printf '░%.0s' $(seq 1 $empty 2>/dev/null))"
     printf '[%s] %s%% (%s)' "$bar" "$pct" "\${state:-Unknown}"
@@ -1115,7 +1131,7 @@ esac
 echo "[*] Selected platform: $PLATFORM"
 
 # Ask user if they want to customize their terminal name
-DEFAULT_NAME="${config.username}"
+DEFAULT_NAME="${escapeShellDouble(config.username)}"
 read -r -p "Enter display name [default: $DEFAULT_NAME]: " CUSTOM_NAME
 CUSTOM_NAME="\${CUSTOM_NAME:-$DEFAULT_NAME}"
 
@@ -1173,7 +1189,7 @@ cp "$REPO_DIR/config/themes.conf" "$TF_CONFIG_DIR/themes.conf"
 cp "$REPO_DIR/zsh/terminal.zsh" "$TF_CONFIG_DIR/terminal.zsh"
 
 # Apply customized username & platform
-sed -i.bak "s/^USERNAME=.*/USERNAME=\\"$CUSTOM_NAME\\"/" "$TF_CONFIG_DIR/user.conf" 2>/dev/null || true
+awk -v name="$CUSTOM_NAME" 'BEGIN{gsub(/\\/,"\\\\",name); gsub(/"/,"\\\"",name)} /^USERNAME=/{print "USERNAME=\"" name "\""; next} {print}' "$TF_CONFIG_DIR/user.conf" > "$TF_CONFIG_DIR/user.conf.tmp" 2>/dev/null && mv "$TF_CONFIG_DIR/user.conf.tmp" "$TF_CONFIG_DIR/user.conf" || true
 printf '\\nTERMFORGE_PLATFORM="%s"\\n' "$PLATFORM" >> "$TF_CONFIG_DIR/user.conf"
 
 # Backup old .zshrc safely (once)
@@ -1221,7 +1237,7 @@ echo
 echo "[+] Installation complete for $PLATFORM!"
 echo "    Restart your terminal or run: exec zsh"
 echo "    Shortcuts: h (hacker) · d (dev) · n (normal) · themes (list all ${enabledCount})"
-${config.showWatermark && config.watermark ? `echo "    ${config.watermark}"` : ''}
+${config.showWatermark && config.watermark ? `printf '    %s\\n' '${escapeShellSingle(config.watermark)}'` : ''}
 `;
 }
 
@@ -1292,7 +1308,7 @@ function Get-TfBattery {
     try {
         \$b = Get-CimInstance Win32_Battery -ErrorAction Stop | Select-Object -First 1
         if (\$null -eq \$b) { return 'Desktop / No Battery' }
-        \$pct = [int]\$b.EstimatedChargeRemaining
+        \$pct = [math]::Max(0, [math]::Min(100, [int]\$b.EstimatedChargeRemaining))
         \$filled = [math]::Floor(\$pct / 10)
         \$bar = ('█' * \$filled) + ('░' * (10 - \$filled))
         \$st = if (\$b.BatteryStatus -eq 2) { 'Charging' } else { 'Discharging' }

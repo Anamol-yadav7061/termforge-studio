@@ -195,10 +195,8 @@ export const LiveTerminalPreview: React.FC<LiveTerminalPreviewProps> = ({
   const [wavePhase, setWavePhase] = useState(0);
   const [matrixFrame, setMatrixFrame] = useState<string[]>([]);
   const [progressPct, setProgressPct] = useState(100);
-  const [glitchTick, setGlitchTick] = useState(0);
   const [replayNonce, setReplayNonce] = useState(0);
   const [expanded, setExpanded] = useState(false);
-  const [tilt, setTilt] = useState<{ rx: number; ry: number }>({ rx: 0, ry: 0 });
 
   const inputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -223,6 +221,7 @@ export const LiveTerminalPreview: React.FC<LiveTerminalPreviewProps> = ({
   };
 
   useEffect(() => {
+    if (heroMode) return;
     const needsLoop =
       config.animation3D === 'wire-cube' ||
       config.animation3D === 'matrix-3d' ||
@@ -231,48 +230,49 @@ export const LiveTerminalPreview: React.FC<LiveTerminalPreviewProps> = ({
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
 
     const intervalMs =
-      config.animationSpeed === 'instant' ? 140 : config.animationSpeed === 'fast' ? 85 : 130;
+      config.animationSpeed === 'instant' ? 280 : config.animationSpeed === 'fast' ? 180 : 240;
 
     const id = window.setInterval(() => {
+      if (document.hidden) return;
       if (config.animation3D === 'wire-cube') {
-        setCubeAngle((a) => a + 0.16);
+        setCubeAngle((a) => a + 0.14);
       }
       if (config.animation3D === 'matrix-3d') {
-        setMatrixFrame(buildMatrixRows(Math.min(config.matrixRows, 9), 58));
+        setMatrixFrame(buildMatrixRows(Math.min(config.matrixRows, 8), 54));
       }
       if (config.animation1D === 'plasma-wave') {
-        setWavePhase((p) => p + 0.45);
+        setWavePhase((p) => p + 0.4);
       }
     }, intervalMs);
 
     return () => window.clearInterval(id);
-  }, [config.animation3D, config.animation1D, config.animationSpeed, config.matrixRows]);
+  }, [heroMode, config.animation3D, config.animation1D, config.animationSpeed, config.matrixRows]);
 
   useEffect(() => {
-    setMatrixFrame(buildMatrixRows(Math.min(config.matrixRows, 9), 58));
-    if (config.animationSpeed === 'instant') {
+    setMatrixFrame(buildMatrixRows(Math.min(config.matrixRows, 8), 54));
+    if (heroMode || config.animation1D !== 'progress-bar' || config.animationSpeed === 'instant' || replayNonce === 0) {
       setProgressPct(100);
-      setGlitchTick(0);
       return;
     }
-
-    setProgressPct(15);
-    setGlitchTick(4);
-    const t1 = window.setTimeout(() => { setProgressPct(48); setGlitchTick(2); }, 110);
-    const t2 = window.setTimeout(() => { setProgressPct(82); setGlitchTick(1); }, 230);
-    const t3 = window.setTimeout(() => { setProgressPct(100); setGlitchTick(0); }, 360);
-    return () => {
-      window.clearTimeout(t1);
-      window.clearTimeout(t2);
-      window.clearTimeout(t3);
-    };
-  }, [replayNonce, config.defaultThemeId, config.animation1D, config.animation3D, config.animationSpeed, config.matrixRows]);
+    setProgressPct(10);
+    const id = window.setInterval(() => {
+      setProgressPct((prev) => {
+        if (prev >= 100) {
+          window.clearInterval(id);
+          return 100;
+        }
+        return Math.min(100, prev + 15);
+      });
+    }, 60);
+    return () => window.clearInterval(id);
+  }, [heroMode, replayNonce, config.defaultThemeId, config.animation1D, config.animation3D, config.animationSpeed, config.matrixRows]);
 
   useEffect(() => {
-    if (scrollRef.current) {
+    // Only auto-scroll the terminal viewport when the user actually adds history output
+    if (history.length > 0 && scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
-  }, [history]);
+  }, [history.length]);
 
   const bannerLines = useMemo(() => {
     if (config.customAsciiArt.length > 0) return config.customAsciiArt;
@@ -486,7 +486,7 @@ export const LiveTerminalPreview: React.FC<LiveTerminalPreviewProps> = ({
   };
 
   const renderCommandInput = () => (
-    <div className="relative flex-1 min-w-[140px] flex items-center">
+    <div className="relative flex-1 min-w-[120px] max-w-full flex items-center overflow-hidden">
       <div className="pointer-events-none whitespace-pre" style={{ fontFamily: fontStack }}>
         {renderHighlightedInput(input, config.enableSyntaxHighlight, theme.fg)}
         {renderCursor()}
@@ -600,12 +600,12 @@ export const LiveTerminalPreview: React.FC<LiveTerminalPreviewProps> = ({
 
     if (config.chromeStyle === 'windows') {
       return (
-        <div className="flex items-center justify-between px-3.5 py-2 bg-[#14171f] border-b border-white/[0.06]">
-          <div className="flex items-center gap-2 text-[11px] font-mono text-slate-300 truncate">
-            <TerminalIcon className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+        <div className="flex items-center justify-between px-3.5 py-2 bg-[#0A0A0A] border-b border-[#262626]">
+          <div className="flex items-center gap-2 text-[11px] font-mono text-[#D4D4D4] truncate">
+            <TerminalIcon className="w-3.5 h-3.5 text-[#D4D4D4] shrink-0" />
             <span className="truncate">{deviceMeta.shortName} · {config.username || 'user'}</span>
           </div>
-          <div className="flex items-center gap-3 text-slate-400 shrink-0">
+          <div className="flex items-center gap-3 text-[#A3A3A3] shrink-0">
             <Minus className="w-3.5 h-3.5" />
             <Square className="w-3 h-3" />
             <X className="w-3.5 h-3.5" />
@@ -616,8 +616,8 @@ export const LiveTerminalPreview: React.FC<LiveTerminalPreviewProps> = ({
 
     if (config.chromeStyle === 'termux') {
       return (
-        <div className="flex items-center justify-between px-3.5 py-2 bg-[#090b10] border-b border-white/[0.06] text-[11px] font-mono text-slate-400">
-          <span className="text-emerald-400">TERMUX</span>
+        <div className="flex items-center justify-between px-3.5 py-2 bg-[#050505] border-b border-[#262626] text-[11px] font-mono text-[#A3A3A3]">
+          <span className="text-[#F5F5F5] font-semibold">TERMUX</span>
           <span className="truncate">{config.username || 'user'}@{deviceMeta.hostLabel}</span>
           <span>{theme.code}</span>
         </div>
@@ -626,16 +626,16 @@ export const LiveTerminalPreview: React.FC<LiveTerminalPreviewProps> = ({
 
     if (config.chromeStyle === 'linux') {
       return (
-        <div className="flex items-center justify-between px-3.5 py-2 bg-[#12161e] border-b border-white/[0.06]">
-          <div className="flex items-center gap-2 text-[11px] font-mono text-slate-300 truncate">
-            <TerminalIcon className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+        <div className="flex items-center justify-between px-3.5 py-2 bg-[#0A0A0A] border-b border-[#262626]">
+          <div className="flex items-center gap-2 text-[11px] font-mono text-[#D4D4D4] truncate">
+            <TerminalIcon className="w-3.5 h-3.5 text-[#A3A3A3] shrink-0" />
             <span className="truncate">{config.username || 'user'}@{deviceMeta.hostLabel}: ~</span>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
-            <span className="w-4 h-4 rounded-full bg-white/[0.06] flex items-center justify-center text-slate-400">
+            <span className="w-4 h-4 rounded-full bg-[#1A1A1A] flex items-center justify-center text-[#A3A3A3]">
               <Minus className="w-2.5 h-2.5" />
             </span>
-            <span className="w-4 h-4 rounded-full bg-emerald-500/20 flex items-center justify-center text-emerald-300">
+            <span className="w-4 h-4 rounded-full bg-[#262626] flex items-center justify-center text-[#F5F5F5]">
               <X className="w-2.5 h-2.5" />
             </span>
           </div>
@@ -643,21 +643,21 @@ export const LiveTerminalPreview: React.FC<LiveTerminalPreviewProps> = ({
       );
     }
 
-    // Default macOS chrome
+    // Default macOS monochrome chrome
     return (
-      <div className="flex items-center justify-between px-4 py-2.5 bg-[#0e1117] border-b border-white/[0.06]">
+      <div className="flex items-center justify-between px-4 py-2.5 bg-[#0A0A0A] border-b border-[#262626]">
         <div className="flex items-center gap-2">
-          <span className="w-2.5 h-2.5 rounded-full bg-[#ff5f57]/90" />
-          <span className="w-2.5 h-2.5 rounded-full bg-[#febc2e]/90" />
-          <span className="w-2.5 h-2.5 rounded-full bg-[#28c840]/90" />
+          <span className="w-2.5 h-2.5 rounded-full bg-[#525252]" />
+          <span className="w-2.5 h-2.5 rounded-full bg-[#737373]" />
+          <span className="w-2.5 h-2.5 rounded-full bg-[#D4D4D4]" />
         </div>
-        <div className="flex items-center gap-2 text-[11px] font-mono text-slate-400 truncate max-w-[60%]">
+        <div className="flex items-center gap-2 text-[11px] font-mono text-[#A3A3A3] truncate max-w-[60%]">
           <TerminalIcon className="w-3.5 h-3.5 shrink-0" />
           <span className="truncate">
             {config.username || 'user'}@{deviceMeta.hostLabel} — {theme.name} ({theme.code})
           </span>
         </div>
-        <div className="text-[11px] font-mono text-slate-500 whitespace-nowrap shrink-0">
+        <div className="text-[11px] font-mono text-[#737373] whitespace-nowrap shrink-0">
           {deviceMeta.shell}
         </div>
       </div>
@@ -671,7 +671,7 @@ export const LiveTerminalPreview: React.FC<LiveTerminalPreviewProps> = ({
     <div className="flex flex-col gap-3 h-full">
       {!heroMode && (
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-1 p-1 bg-[#0e1117] border border-[#1f2533] rounded-lg overflow-x-auto max-w-full">
+          <div className="flex items-center gap-1 p-1 ui-card rounded-lg overflow-x-auto max-w-full">
             {DEVICE_OPTIONS.map((dev) => {
               const active = dev.id === config.defaultPreviewDevice;
               return (
@@ -681,8 +681,8 @@ export const LiveTerminalPreview: React.FC<LiveTerminalPreviewProps> = ({
                   onClick={() => onSelectDevice(dev.id)}
                   className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     active
-                      ? 'bg-[#1c2331] text-slate-100'
-                      : 'text-slate-400 hover:text-slate-200'
+                      ? 'bg-[var(--ui-active-bg)] text-[var(--ui-active-text)]'
+                      : 'text-[var(--ui-muted)] hover:text-[var(--ui-text)]'
                   }`}
                 >
                   {dev.num}. {dev.shortName}
@@ -695,15 +695,15 @@ export const LiveTerminalPreview: React.FC<LiveTerminalPreviewProps> = ({
             <button
               type="button"
               onClick={() => setReplayNonce((n) => n + 1)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-200 bg-[#12161f] hover:bg-[#1a202e] border border-[#242c3e] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="ui-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <Play className="w-3.5 h-3.5 text-emerald-400" />
+              <Play className="w-3.5 h-3.5" />
               Replay FX
             </button>
             <button
               type="button"
               onClick={() => setHistory([])}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-300 bg-[#12161f] hover:bg-[#1a202e] border border-[#242c3e] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="ui-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               Clear
@@ -712,7 +712,7 @@ export const LiveTerminalPreview: React.FC<LiveTerminalPreviewProps> = ({
               type="button"
               onClick={() => setExpanded((v) => !v)}
               aria-label={expanded ? 'Collapse preview height' : 'Expand preview height'}
-              className="inline-flex items-center justify-center p-1.5 text-slate-400 hover:text-slate-200 bg-[#12161f] hover:bg-[#1a202e] border border-[#242c3e] rounded-lg transition-colors cursor-pointer"
+              className="ui-btn-secondary inline-flex items-center justify-center p-1.5 rounded-lg transition-colors cursor-pointer"
             >
               {expanded ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
             </button>
@@ -720,42 +720,29 @@ export const LiveTerminalPreview: React.FC<LiveTerminalPreviewProps> = ({
         </div>
       )}
 
-      {/* Terminal Frame (with optional subtle 3D mouse tilt on hero) */}
-      <div
-        className={heroMode ? 'tilt-3d-shell h-full' : ''}
-        onMouseMove={(e) => {
-          if (!heroMode) return;
-          const rect = e.currentTarget.getBoundingClientRect();
-          const px = (e.clientX - rect.left) / rect.width - 0.5;
-          const py = (e.clientY - rect.top) / rect.height - 0.5;
-          setTilt({ rx: Number((-py * 6).toFixed(2)), ry: Number((px * 7).toFixed(2)) });
-        }}
-        onMouseLeave={() => {
-          if (heroMode) setTilt({ rx: 0, ry: 0 });
-        }}
-      >
+      {/* Calm, Static Terminal Frame */}
+      <div className={heroMode ? 'h-full' : ''}>
         <div
           onClick={() => inputRef.current?.focus()}
-          className={`overflow-hidden border border-[#232a3a] transition-colors cursor-text flex flex-col ${
-            heroMode ? 'tilt-3d-inner h-full min-h-[380px]' : ''
+          className={`overflow-hidden border border-[var(--ui-border)] cursor-text flex flex-col ${
+            heroMode ? 'h-[440px]' : ''
           }`}
           style={{
             backgroundColor: theme.bg,
             borderRadius: `${config.borderRadius}px`,
-            transform: heroMode ? `rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)` : undefined,
           }}
         >
         {renderWindowChrome()}
 
-        {/* Viewport */}
+        {/* Fixed-bounds Viewport so nothing shakes vertically */}
         <div
           ref={scrollRef}
           className={`relative overflow-y-auto overflow-x-auto flex-1 ${
             heroMode
-              ? 'max-h-[460px]'
+              ? 'h-full'
               : expanded
-                ? 'min-h-[540px] max-h-[720px]'
-                : 'min-h-[420px] max-h-[500px]'
+                ? 'h-[620px]'
+                : 'h-[460px]'
           } ${config.scanlineEffect ? 'terminal-scanlines' : ''}`}
           style={{
             color: theme.fg,
@@ -767,7 +754,7 @@ export const LiveTerminalPreview: React.FC<LiveTerminalPreviewProps> = ({
         >
           {config.animation3D === 'matrix-3d' && (
             <pre
-              className="text-[10px] leading-[1.15] mb-3 select-none overflow-hidden opacity-85"
+              className="text-[10px] leading-[1.15] mb-3 select-none overflow-hidden whitespace-pre h-[92px] opacity-85"
               style={{ color: theme.matrixHexBright }}
             >
               {matrixFrame.join('\n')}
@@ -798,13 +785,7 @@ export const LiveTerminalPreview: React.FC<LiveTerminalPreviewProps> = ({
 
           {config.customAsciiArt.length > 0 ? (
             config.asciiColorMode && config.customAsciiColorRows.length > 0 ? (
-              <pre
-                className="text-[7px] sm:text-[8.5px] leading-[1.08] mb-3 select-none font-bold overflow-x-auto"
-                style={{
-                  transform: glitchTick > 0 ? `translateX(${glitchTick % 2 === 0 ? 3 : -3}px)` : 'none',
-                  transition: 'transform 80ms ease',
-                }}
-              >
+              <pre className="text-[7px] sm:text-[8.5px] leading-[1.08] mb-3 select-none font-bold overflow-x-auto">
                 {config.customAsciiColorRows.map((row, ri) => (
                   <div key={ri}>
                     {row.map((cell, ci) =>
@@ -820,13 +801,7 @@ export const LiveTerminalPreview: React.FC<LiveTerminalPreviewProps> = ({
                 ))}
               </pre>
             ) : (
-              <pre
-                className="text-[7px] sm:text-[8.5px] leading-[1.08] mb-3 select-none font-bold overflow-x-auto"
-                style={{
-                  transform: glitchTick > 0 ? `translateX(${glitchTick % 2 === 0 ? 3 : -3}px)` : 'none',
-                  transition: 'transform 80ms ease',
-                }}
-              >
+              <pre className="text-[7px] sm:text-[8.5px] leading-[1.08] mb-3 select-none font-bold overflow-x-auto">
                 {config.customAsciiArt.map((line, i) => (
                   <div
                     key={i}
@@ -847,13 +822,7 @@ export const LiveTerminalPreview: React.FC<LiveTerminalPreviewProps> = ({
           ) : (
             config.animation3D !== 'wire-cube' &&
             config.animation3D !== 'none' && (
-              <pre
-                className="text-[9px] sm:text-[10.5px] leading-[1.12] mb-2 select-none font-bold"
-                style={{
-                  transform: glitchTick > 0 ? `translateX(${glitchTick % 2 === 0 ? 3 : -3}px)` : 'none',
-                  transition: 'transform 80ms ease',
-                }}
-              >
+              <pre className="text-[9px] sm:text-[10.5px] leading-[1.12] mb-2 select-none font-bold">
                 {bannerLines.map((line, i) => (
                   <div
                     key={i}
@@ -878,12 +847,12 @@ export const LiveTerminalPreview: React.FC<LiveTerminalPreviewProps> = ({
           </div>
 
           {config.animation1D === 'plasma-wave' && (
-            <div className="tracking-tight mb-3 select-none" style={{ color: theme.accent }}>
+            <div className="tracking-tight mb-3 select-none whitespace-pre overflow-hidden h-[1.4em]" style={{ color: theme.accent }}>
               {waveString}
             </div>
           )}
           {config.animation1D === 'progress-bar' && (
-            <div className="mb-3 select-none" style={{ color: theme.accent }}>
+            <div className="mb-3 select-none whitespace-pre overflow-hidden h-[1.4em]" style={{ color: theme.accent }}>
               Initializing {theme.code} [{progressBar}] {progressPct}%
             </div>
           )}
@@ -892,7 +861,7 @@ export const LiveTerminalPreview: React.FC<LiveTerminalPreviewProps> = ({
               className="h-[2px] w-full max-w-[380px] mb-3 select-none"
               style={{
                 background: `linear-gradient(90deg, transparent 0%, ${theme.primary} 35%, ${theme.secondary} 65%, transparent 100%)`,
-                opacity: glitchTick > 0 ? 1 : 0.65,
+                opacity: 0.75,
               }}
             />
           )}
@@ -921,9 +890,9 @@ export const LiveTerminalPreview: React.FC<LiveTerminalPreviewProps> = ({
           )}
 
           <div className={`grid gap-x-6 gap-y-0.5 mb-3 ${heroMode ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'}`}>
-            {infoRows.map((row) => (
-              <div key={`${row.k}-${row.v}`} className="flex items-baseline gap-2 truncate text-[0.92em]">
-                <span className="w-[74px] shrink-0" style={{ color: theme.muted }}>
+            {infoRows.map((row, idx) => (
+              <div key={`${idx}-${row.k}`} className="flex items-baseline gap-2 truncate text-[0.92em]">
+                <span className="w-[74px] shrink-0 truncate" title={row.k} style={{ color: theme.muted }}>
                   {row.k}
                 </span>
                 <span
@@ -963,13 +932,13 @@ export const LiveTerminalPreview: React.FC<LiveTerminalPreviewProps> = ({
 
       {!heroMode && (
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-slate-500 mr-1">Try typing:</span>
+          <span className="text-[var(--ui-muted)] mr-1">Try typing:</span>
           {['menu', 'themes', 'battery', 'sysinfo', 'cube', 'matrix', 'h', 'd', 'n'].map((cmd) => (
             <button
               key={cmd}
               type="button"
               onClick={() => runCommand(cmd)}
-              className="px-2.5 py-1 font-mono text-[11.5px] text-slate-300 bg-[#0e1117] hover:bg-[#171c27] border border-[#202636] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="ui-btn-secondary px-2.5 py-1 font-mono text-[11.5px] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               {cmd}
             </button>

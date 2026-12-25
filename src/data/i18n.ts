@@ -11,10 +11,9 @@ export interface UiStrings {
     downloadSh: string;
     exporting: string;
   };
-  modes: {
-    normal: string;
-    hacker: string;
-    dev: string;
+  theme: {
+    dark: string;
+    light: string;
   };
   hero: {
     eyebrow: string;
@@ -78,20 +77,19 @@ export const COPY: Record<UiLanguage, UiStrings> = {
       downloadSh: 'डाउनलोड .sh',
       exporting: 'तैयार हो रहा...',
     },
-    modes: {
-      normal: 'नॉर्मल मोड',
-      hacker: 'हैकर मोड',
-      dev: 'डेवलपर मोड',
+    theme: {
+      dark: 'डार्क मोड',
+      light: 'लाइट मोड',
     },
     hero: {
       eyebrow: 'फुल-स्टैक डेवलपर · बग बाउंटी हंटर · एथिकल हैकर',
       title: 'अनमोल कुमार यादव',
-      lead: 'मैं दिन में वेबसाइट और मोबाइल ऐप बनाता हूँ, और कानूनी रूप से उनकी सुरक्षा जांच करके बग्स ढूँढता हूँ ताकि वे और सुरक्षित बनें। मेरे बारे में जानें, सभी प्लेटफॉर्म पर फ़ॉलो करें, या नीचे अपना खुद का 3D टर्मिनल सेटअप बनाएँ।',
+      lead: 'मैं दिन में वेबसाइट और मोबाइल ऐप बनाता हूँ, और कानूनी रूप से उनकी सुरक्षा जांच करके बग्स ढूँढता हूँ ताकि वे और सुरक्षित बनें। मेरे बारे में जानें, सभी प्लेटफॉर्म पर फ़ॉलो करें, या नीचे अपना खुद का टर्मिनल सेटअप बनाएँ।',
       primaryCta: 'टर्मिनल स्टूडियो खोलें',
       secondaryCta: 'फ़ॉलो और संपर्क करें',
       stats: [
         { value: '5 OS', label: 'macOS, Windows, Linux, Kali व Termux' },
-        { value: '18 थीम', label: 'AMOLED, हैकर व डेवलपर स्टाइल' },
+        { value: '18 थीम', label: 'आपके डाउनलोड होने वाले टर्मिनल के लिए' },
         { value: 'PNG → #', label: 'फ़ोटो को # ASCII आर्ट में बदलें' },
         { value: '.sh .py .cpp', label: 'अपनी पसंद के फ़ॉर्मेट में डाउनलोड' },
       ],
@@ -148,20 +146,19 @@ export const COPY: Record<UiLanguage, UiStrings> = {
       downloadSh: 'Download .sh',
       exporting: 'Exporting...',
     },
-    modes: {
-      normal: 'Normal Mode',
-      hacker: 'Hacker Mode',
-      dev: 'Developer Mode',
+    theme: {
+      dark: 'Dark Mode',
+      light: 'Light Mode',
     },
     hero: {
       eyebrow: 'Full-Stack Developer · Bug Bounty Hunter · Ethical Hacker',
       title: 'Anmol Kumar Yadav',
-      lead: 'I build websites and apps by day, and break them legally to uncover bugs and make them safer. Explore my stack, follow me everywhere, or generate your own cross-platform 3D terminal setup below.',
+      lead: 'I build websites and apps by day, and break them legally to uncover bugs and make them safer. Explore my stack, follow me everywhere, or generate your own cross-platform terminal setup below.',
       primaryCta: 'Launch Terminal Studio',
       secondaryCta: 'Follow & Connect',
       stats: [
         { value: '5 OS', label: 'macOS, Windows, Linux, Kali & Termux' },
-        { value: '18 Themes', label: 'AMOLED, cyber & developer styles' },
+        { value: '18 Themes', label: 'For your downloaded terminal setup' },
         { value: 'PNG → #', label: 'Convert any photo to # ASCII art' },
         { value: '.sh .py .cpp', label: 'Download in your chosen format' },
       ],
