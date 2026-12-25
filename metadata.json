@@ -1,0 +1,6 @@
+{
+  "name": "TermForge Studio",
+  "description": "Cross-platform terminal customizer and GitHub repository builder with 18 themes, 3D/1D animations, custom battery and system info modules, and animated README generator.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

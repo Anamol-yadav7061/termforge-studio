@@ -1,0 +1,762 @@
+#!/usr/bin/env bash
+# =========================================================
+#  Termux -> Anamol terminal  |  INSTANT edition (C++ engine)
+#
+#  Same UI / same prompts / same h · d · n commands.
+#  Zero sleep. Red/yellow typing colors from C++ palette, applied instantly.
+#  Purana fast-edition state saaf karke fresh install karta hai.
+#  No network at runtime.
+#
+#  Run ONCE:  bash setup_termux_anamol_amoled.sh
+#  Then restart Termux fully.  h = Hacker | d = Developer | n = Normal
+# =========================================================
+
+WATERMARK="Powered by Anamol"
+
+if [ -z "$PREFIX" ] || ! command -v pkg >/dev/null 2>&1; then
+  echo "❌ Ye script Termux ke liye hai."
+  exit 1
+fi
+
+echo "[*] Anamol INSTANT terminal install ho raha hai..."
+
+# ── 0) Purana generated state hatão (fresh start) ────────────────
+rm -f "$PREFIX/bin/anamol_fx" "$HOME/.anamol_mode" 2>/dev/null || true
+rm -rf "$PREFIX/opt/anamol" 2>/dev/null || true
+
+# ── 1) Sirf missing packages (pkg update default me NAHI — delay khatam) ──
+need=()
+for p in zsh git clang; do
+  command -v "$p" >/dev/null 2>&1 || need+=("$p")
+done
+if [ ${#need[@]} -gt 0 ]; then
+  echo "[*] Installing: ${need[*]}"
+  if ! pkg install -y "${need[@]}" >/dev/null 2>&1; then
+    echo "[*] Package index purana ho sakta hai, ek baar update karke retry..."
+    pkg update -y >/dev/null 2>&1 || true
+    pkg install -y "${need[@]}" || {
+      echo "❌ Package install failed. Termux me: termux-change-repo, phir dobara chalayein."
+      exit 1
+    }
+  fi
+fi
+
+# ── 2) Plugins (sirf pehli baar; already ho to network bhi nahi lagta) ──
+mkdir -p "$HOME/.zsh" "$PREFIX/opt/anamol" "$PREFIX/bin"
+if command -v git >/dev/null 2>&1; then
+  [ -d "$HOME/.zsh/zsh-syntax-highlighting" ] || \
+    git clone --depth 1 -q https://github.com/zsh-users/zsh-syntax-highlighting "$HOME/.zsh/zsh-syntax-highlighting" 2>/dev/null || true
+fi
+
+# ── 3) C++ fast renderer ───────────────────────────────────────────
+cat > "$PREFIX/opt/anamol/anamol_fx.cpp" <<'CPPEOF'
+// anamol_fx — instant terminal renderer for the Anamol Termux theme.
+// One buffered write per effect: zero sleeps, zero forks, zero network.
+// Build: clang++ -O3 -std=c++17 -s anamol_fx.cpp -o anamol_fx
+
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <ctime>
+#include <string>
+
+static const char *ART[] = {
+    " ███   █   █   ███   █   █   ███   █",
+    "█   █  ██  █  █   █  ██ ██  █   █  █",
+    "█████  █ █ █  █████  █ █ █  █   █  █",
+    "█   █  █  ██  █   █  █   █  █   █  █",
+    "█   █  █   █  █   █  █   █  ███   █████"
+};
+
+static void emit(const std::string &s) {
+    std::fwrite(s.data(), 1, s.size(), stdout);
+    std::fflush(stdout);
+}
+
+static int term_cols() {
+    const char *e = std::getenv("COLUMNS");
+    int c = e ? std::atoi(e) : 40;
+    if (c < 10) c = 10;
+    if (c > 240) c = 240;
+    return c;
+}
+
+// small helper: keep argv accessible without threading globals through every fn
+static char **argv_global = nullptr;
+
+static const char *sgr(const std::string &code) {
+    static char buf[64];
+    std::snprintf(buf, sizeof(buf), "\033[%sm", code.c_str());
+    return buf;
+}
+
+static void cmd_matrix(int argc) {
+    int rows = argc > 2 ? std::atoi(argv_global[2]) : 16;
+    if (rows < 0) rows = 0;
+    if (rows > 200) rows = 200;
+    std::string dim = argc > 3 ? argv_global[3] : "32";
+    std::string bright = argc > 4 ? argv_global[4] : "92";
+    const char chars[] = "01ABCDEF$#@%&*+=<>";
+    const int n = (int)std::strlen(chars);
+    int cols = term_cols();
+    std::string out;
+    out.reserve((size_t)rows * (cols * 12 + 16));
+    for (int r = 0; r < rows; ++r) {
+        for (int c = 0; c < cols; ++c) {
+            if (std::rand() % 100 < 16) {
+                out += sgr((std::rand() % 3 == 0) ? bright : dim);
+                out += chars[std::rand() % n];
+            } else {
+                out += ' ';
+            }
+        }
+        out += "\033[0m\n";
+    }
+    emit(out);
+}
+
+static void cmd_banner(int argc) {
+    std::string color = argc > 2 ? argv_global[2] : "1;91";
+    std::string out;
+    for (const char *line : ART) {
+        out += sgr(color);
+        out += line;
+        out += "\033[0m\n";
+    }
+    emit(out);
+}
+
+static void cmd_art(int argc) {
+    std::string out;
+    for (int i = 0; i < 5; ++i) {
+        std::string shade = (argc > i + 2) ? argv_global[i + 2] : "111";
+        out += "\033[1;38;5;" + shade + "m";
+        out += ART[i];
+        out += "\033[0m\n";
+    }
+    emit(out);
+}
+
+static void cmd_progress(int argc) {
+    std::string color = argc > 2 ? argv_global[2] : "32";
+    std::string label = argc > 3 ? argv_global[3] : "Loading";
+    std::string out = "\r";
+    out += sgr(color);
+    out += label;
+    if (label.size() < 26) out.append(26 - label.size(), ' ');
+    out += " [";
+    for (int i = 0; i < 20; ++i) out += "\xe2\x96\x88"; // █
+    out += "] 100%\033[0m\n";
+    emit(out);
+}
+
+static void cmd_type(int argc) {
+    std::string color = argc > 2 ? argv_global[2] : "32";
+    std::string text = argc > 3 ? argv_global[3] : "";
+    std::string out = sgr(color) + text + "\033[0m\n";
+    emit(out);
+}
+
+// Python-like red/yellow palette, generated in one buffered write.
+// zsh-syntax-highlighting is a zle plugin (runs inside the editor), but its
+// whole style table is produced here by C++ at startup — zero per-key forks.
+static void cmd_styles() {
+    static const char *kv[][2] = {
+        {"command", "fg=46,bold"},
+        {"builtin", "fg=46,bold"},
+        {"alias", "fg=46,bold"},
+        {"reserved-word", "fg=46,bold"},
+        {"function", "fg=46,bold"},
+        {"precommand", "fg=46,bold"},
+        {"suffix-alias", "fg=46,bold"},
+        {"global-alias", "fg=46,bold"},
+        {"arg0", "fg=46,bold"},
+        {"unknown-token", "fg=196,bold"},
+        {"path", "fg=214"},
+        {"path-separator", "fg=214"},
+        {"assign", "fg=214"},
+        {"single-hyphen-option", "fg=214"},
+        {"double-hyphen-option", "fg=214"},
+        {"single-quoted-argument", "fg=220"},
+        {"double-quoted-argument", "fg=220"},
+        {"quoted-string", "fg=220"},
+        {"dollar-quoted-argument", "fg=220"},
+        {"back-quoted-argument", "fg=220"},
+        {"comment", "fg=240"},
+        {"default", "none"}
+    };
+    std::string out = "typeset -gA ZSH_HIGHLIGHT_STYLES\n";
+    for (const auto &p : kv) {
+        out += "ZSH_HIGHLIGHT_STYLES[";
+        out += p[0];
+        out += "]='";
+        out += p[1];
+        out += "'\n";
+    }
+    emit(out);
+}
+
+static void cmd_clear() {
+    emit("\033[H\033[2J\033[3J");
+}
+
+int main(int argc, char **argv) {
+    argv_global = argv;
+    if (argc < 2) return 0;
+    std::srand((unsigned)std::time(nullptr) ^ (unsigned)(std::size_t)argv);
+    std::string cmd = argv[1];
+    if (cmd == "matrix") cmd_matrix(argc);
+    else if (cmd == "banner") cmd_banner(argc);
+    else if (cmd == "art") cmd_art(argc);
+    else if (cmd == "progress") cmd_progress(argc);
+    else if (cmd == "type") cmd_type(argc);
+    else if (cmd == "clear") cmd_clear();
+    else if (cmd == "styles") cmd_styles();
+    else if (cmd == "selftest") emit("anamol_fx OK\n");
+    return 0;
+}
+CPPEOF
+
+CXX="$(command -v clang++ 2>/dev/null || command -v g++ 2>/dev/null || command -v c++ 2>/dev/null || true)"
+if [ -n "$CXX" ]; then
+  "$CXX" -O3 -std=c++17 -s "$PREFIX/opt/anamol/anamol_fx.cpp" -o "$PREFIX/bin/anamol_fx" 2>/dev/null || CXX=""
+fi
+
+# Fallback: agar compiler na ho to bhi zero-sleep (shell) version.
+if [ ! -x "$PREFIX/bin/anamol_fx" ]; then
+  echo "[*] C++ compiler unavailable — zero-delay shell fallback install ho raha hai."
+  cat > "$PREFIX/bin/anamol_fx" <<'FXFALL'
+#!/usr/bin/env bash
+c=$1; shift
+art=(
+" ███   █   █   ███   █   █   ███   █"
+"█   █  ██  █  █   █  ██ ██  █   █  █"
+"█████  █ █ █  █████  █ █ █  █   █  █"
+"█   █  █  ██  █   █  █   █  █   █  █"
+"█   █  █   █  █   █  █   █  ███   █████"
+)
+case "$c" in
+  styles)
+    printf '%s\n' 'typeset -gA ZSH_HIGHLIGHT_STYLES' \
+      "ZSH_HIGHLIGHT_STYLES[command]='fg=46,bold'" \
+      "ZSH_HIGHLIGHT_STYLES[builtin]='fg=46,bold'" \
+      "ZSH_HIGHLIGHT_STYLES[alias]='fg=46,bold'" \
+      "ZSH_HIGHLIGHT_STYLES[reserved-word]='fg=46,bold'" \
+      "ZSH_HIGHLIGHT_STYLES[function]='fg=46,bold'" \
+      "ZSH_HIGHLIGHT_STYLES[precommand]='fg=46,bold'" \
+      "ZSH_HIGHLIGHT_STYLES[suffix-alias]='fg=46,bold'" \
+      "ZSH_HIGHLIGHT_STYLES[global-alias]='fg=46,bold'" \
+      "ZSH_HIGHLIGHT_STYLES[arg0]='fg=46,bold'" \
+      "ZSH_HIGHLIGHT_STYLES[unknown-token]='fg=196,bold'" \
+      "ZSH_HIGHLIGHT_STYLES[path]='fg=214'" \
+      "ZSH_HIGHLIGHT_STYLES[assign]='fg=214'" \
+      "ZSH_HIGHLIGHT_STYLES[single-hyphen-option]='fg=214'" \
+      "ZSH_HIGHLIGHT_STYLES[double-hyphen-option]='fg=214'" \
+      "ZSH_HIGHLIGHT_STYLES[single-quoted-argument]='fg=220'" \
+      "ZSH_HIGHLIGHT_STYLES[double-quoted-argument]='fg=220'" \
+      "ZSH_HIGHLIGHT_STYLES[comment]='fg=240'" \
+      "ZSH_HIGHLIGHT_STYLES[default]='none'" ;;
+  clear) printf '\033[H\033[2J\033[3J' ;;
+  selftest) echo 'anamol_fx OK (shell fallback)' ;;
+  type) col=${1:-32}; shift; printf '\033[%sm%s\033[0m\n' "$col" "$*" ;;
+  banner) col=${1:-1;91}; for l in "${art[@]}"; do printf '\033[%sm%s\033[0m\n' "$col" "$l"; done ;;
+  art)
+    shades=(27 33 39 45 51)
+    for i in 0 1 2 3 4; do printf '\033[1;38;5;%sm%s\033[0m\n' "${shades[$i]}" "${art[$i]}"; done ;;
+  progress)
+    col=${1:-32}; shift; lab="$*"
+    printf '\r\033[%sm%-26s [%s] 100%%\033[0m\n' "$col" "$lab" '████████████████████' ;;
+  matrix)
+    rows=${1:-16}; dim=${2:-32}; bright=${3:-92}
+    chars='01ABCDEF$#@%&*+=<>'; n=${#chars}; cols=${COLUMNS:-40}
+    for ((r=0;r<rows;r++)); do
+      line=''
+      for ((k=0;k<cols;k++)); do
+        if (( RANDOM % 100 < 16 )); then
+          ch=${chars[RANDOM % n + 1]}
+          if (( RANDOM % 3 == 0 )); then line+=$'\e['"$bright"'m'"$ch"
+          else line+=$'\e['"$dim"'m'"$ch"; fi
+        else line+=' '; fi
+      done
+      printf '%s\033[0m\n' "$line"
+    done ;;
+esac
+FXFALL
+  chmod +x "$PREFIX/bin/anamol_fx"
+fi
+
+# ── 4) Welcome / greeting messages band ───────────────────────────
+: > "$PREFIX/etc/motd" 2>/dev/null || true
+touch "$HOME/.hushlogin"
+
+# ── 5) Purani .zshrc ka backup (sirf pehli baar) ──────────────────
+if [ -f "$HOME/.zshrc" ] && [ ! -f "$HOME/.zshrc.backup" ]; then
+  cp "$HOME/.zshrc" "$HOME/.zshrc.backup"
+fi
+
+# ── 6) Naya .zshrc — wahi UI, zero-delay effects ──────────────────
+cat > "$HOME/.zshrc" <<'ZSHRC'
+# =====================================================
+#   ANAMOL TERMINAL  —  FAST edition
+#   h = Hacker mode | d = Developer mode | n = Normal mode
+#   Effects: anamol_fx (C++) — no sleeps, instant switch
+# =====================================================
+setopt PROMPT_SUBST AUTO_CD INTERACTIVE_COMMENTS
+setopt SHARE_HISTORY HIST_IGNORE_DUPS HIST_IGNORE_SPACE
+
+HISTFILE=~/.zsh_history
+HISTSIZE=10000
+SAVEHIST=10000
+HISTORY_IGNORE='(h|d|n)'      # mode commands history/suggestion mein nahi aate
+
+zmodload zsh/datetime 2>/dev/null
+
+# ---- Tab completion ----
+autoload -Uz compinit && compinit -u
+zstyle ':completion:*' menu select
+zstyle ':completion:*' matcher-list 'm:{a-z}={A-Z}'
+
+# ---- Command guess: likhne se PEHLE aur likhte waqt ----
+# Khaali line  : pichle command ke baad aap aksar kya chalate hain
+# Likhte waqt  : history, phir common commands, phir installed commands
+# Accept       : Right arrow / Tab / Ctrl+Space   (chalane ke liye Enter)
+zmodload zsh/parameter
+autoload -Uz add-zle-hook-widget
+ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=244'
+typeset -g _an_next="" _an_hl=""
+typeset -ga _an_common
+_an_common=(
+  'ls' 'cd storage/downloads' 'cd ..' 'clear' 'pkg update && pkg upgrade -y'
+  'pkg install ' 'pip install ' 'python ' 'git clone ' 'git status'
+  'git add .' 'git commit -m "' 'git push' 'termux-setup-storage' 'nano '
+)
+
+_an_skip() { [[ $1 == (h|d|n|clear|cls) || -z $1 ]]; }
+
+_an_predict_next() {
+  local -a hist
+  local -A seen
+  local last="" c i best=0
+  hist=("${(@)history[@]}")           # sabse naya pehle
+  for c in "${(@)hist[1,30]}"; do
+    _an_skip "$c" || { last=$c; break; }
+  done
+  _an_next=""
+  if [[ -n $last ]]; then
+    for (( i = 2; i <= ${#hist} && i <= 500; i++ )); do
+      [[ ${hist[i]} == "$last" ]] || continue
+      c=${hist[i-1]}
+      _an_skip "$c" && continue
+      [[ $c == "$last" ]] && continue
+      seen[$c]=$(( ${seen[$c]:-0} + 1 ))
+      if (( seen[$c] > best )); then best=${seen[$c]}; _an_next=$c; fi
+    done
+  fi
+  [[ -n $_an_next ]] || _an_next='ls'
+}
+
+_an_show() {
+  local guess="" c
+  if [[ -n $_an_hl ]]; then
+    region_highlight=("${(@)region_highlight:#$_an_hl}")
+    _an_hl=""
+  fi
+  POSTDISPLAY=""
+  [[ $CONTEXT == start && $BUFFER != *$'\n'* ]] || return 0
+  if [[ -z $BUFFER ]]; then
+    guess=$_an_next
+  elif (( CURSOR == ${#BUFFER} && ${#BUFFER} <= 64 )); then
+    guess=${history[(r)${(b)BUFFER}?*]}
+    [[ -n $guess ]] || guess=${_an_common[(r)${(b)BUFFER}?*]}
+    if [[ -z $guess && $BUFFER != *' '* ]]; then
+      for c in ${(ok)aliases} ${(ok)commands}; do
+        [[ $c == ${(b)BUFFER}?* ]] && { guess=$c; break; }
+      done
+    fi
+  fi
+  [[ -n $guess && $guess != *$'\n'* ]] || return 0
+  POSTDISPLAY=${guess#"$BUFFER"}
+  _an_hl="${#BUFFER} $(( ${#BUFFER} + ${#POSTDISPLAY} )) $ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE"
+  region_highlight+=("$_an_hl")
+}
+
+_an_start()  { _an_predict_next; _an_show; }
+_an_finish() { POSTDISPLAY=""; }
+
+_an_take() {
+  [[ -n $POSTDISPLAY ]] && (( CURSOR == ${#BUFFER} )) || return 1
+  BUFFER+=$POSTDISPLAY
+  CURSOR=${#BUFFER}
+  POSTDISPLAY=""
+}
+anamol-right() { _an_take || zle forward-char; }
+anamol-tab()   { _an_take || zle expand-or-complete; }
+anamol-accept() { _an_take; }
+zle -N anamol-right
+zle -N anamol-tab
+zle -N anamol-accept
+bindkey '^[[C' anamol-right
+bindkey '^[OC' anamol-right
+bindkey '^I'   anamol-tab
+bindkey '^ '   anamol-accept
+
+# ---- Typing colors: C++ engine se palette, turant apply ----
+# Keystroke coloring zsh ke andar (zle) hoti hai; isliye binary har key par
+# fork nahi karti. Sirf ek baar startup par C++ se style table generate hota hai.
+ZSH_HIGHLIGHT_HIGHLIGHTERS=(main)       # brackets/pattern highlighter hataye
+ZSH_HIGHLIGHT_MAXLENGTH=300             # 300 se lambi line par highlight skip
+eval "$(command anamol_fx styles)"
+
+# ---- Common aliases ----
+alias ls='ls --color=auto'
+alias ll='ls -lah --color=auto'
+alias cls='clear'
+alias ..='cd ..'
+alias ...='cd ../..'
+alias update='pkg update -y && pkg upgrade -y'
+alias py='python'
+alias serve='python -m http.server 8000'
+alias gs='git status'
+alias ga='git add'
+alias gc='git commit'
+alias gp='git push'
+alias gd='git diff'
+alias gco='git checkout'
+alias gl='git log --oneline --graph --decorate'
+
+# ---- Developer helper functions ----
+mkcd() { mkdir -p -- "$1" && cd -- "$1"; }
+venv() { [[ -d .venv ]] || python -m venv .venv; source .venv/bin/activate; }
+json() { python -m json.tool; }
+reload() { exec zsh; }
+extract() {
+  [[ -f $1 ]] || { echo "file nahi mili: $1"; return 1; }
+  case $1 in
+    *.tar.gz|*.tgz) tar xzf "$1" ;;
+    *.tar.bz2)      tar xjf "$1" ;;
+    *.tar.xz)       tar xJf "$1" ;;
+    *.tar)          tar xf "$1" ;;
+    *.zip)          unzip "$1" ;;
+    *.gz)           gunzip "$1" ;;
+    *)              echo "ye format support nahi hai" ;;
+  esac
+}
+
+devhelp() {
+  printf '\n  \e[1;38;5;111mDeveloper shortcuts\e[0m\n'
+  printf '  \e[38;5;245m%-14s\e[0m %s\n' \
+    "gs ga gc gp" "git status / add / commit / push" \
+    "gd gco gl"    "git diff / checkout / graph log" \
+    "mkcd <dir>"   "folder banao aur andar jao" \
+    "venv"         "python .venv banao aur activate karo" \
+    "serve"        "folder ko http://localhost:8000 par chalao" \
+    "json"         "pipe se aaya JSON sundar karo" \
+    "extract <f>"  "zip / tar / gz kholo" \
+    "sysinfo"      "system card dikhao" \
+    "reload"       "terminal config dobara load karo"
+  echo
+}
+
+# Agar ㉿ chinh box/? dikhe to isko "@" kar dein
+KALI_SYMBOL="㉿"
+MODE_FILE="$HOME/.anamol_mode"
+git_info=""; venv_seg=""; exec_seg=""; status_seg=""; arrow_seg="%F{114}"
+
+# ---- ANAMOL block art (C++ renderer me bhi yahi art hai) ----
+ANAMOL_ART=(
+" ███   █   █   ███   █   █   ███   █"
+"█   █  ██  █  █   █  ██ ██  █   █  █"
+"█████  █ █ █  █████  █ █ █  █   █  █"
+"█   █  █  ██  █   █  █   █  █   █  █"
+"█   █  █   █  █   █  █   █  ███   █████"
+)
+
+# =====================================================
+#  HOOKS: exit status, command time, git branch
+#  Fast path: branch .git/HEAD se seedha padha jaata hai
+#  (git spawn nahi). Dirty '*' chahiye to:
+#  export ANAMOL_GIT_DIRTY=1
+# =====================================================
+anamol_preexec() { _cmd_start=$EPOCHREALTIME; }
+
+anamol_precmd() {
+  local last=$?
+  exec_seg=""; status_seg=""; git_info=""; venv_seg=""
+  if [[ -n $_cmd_start ]]; then
+    local el=$(( EPOCHREALTIME - _cmd_start ))
+    unset _cmd_start
+    if (( el >= 2 )); then exec_seg=" %F{214}took ${el%.*}s%f"; fi
+  fi
+  if (( last == 0 )); then
+    arrow_seg="%F{114}"
+  else
+    arrow_seg="%F{203}"
+    status_seg=" %F{203}✘ ${last}%f"
+  fi
+  [[ -n $VIRTUAL_ENV ]] && venv_seg="%F{245}(${VIRTUAL_ENV:t})%f "
+  if [[ $ANAMOL_MODE != hacker && -f .git/HEAD ]]; then
+    local ref
+    ref=$(<.git/HEAD)
+    if [[ $ref == "ref: refs/heads/"* ]]; then
+      git_info=" %F{183}(${ref#ref: refs/heads/})%f"
+    else
+      git_info=" %F{183}(${ref:0:7})%f"
+    fi
+    if [[ ${ANAMOL_GIT_DIRTY:-0} == 1 ]] && command -v git >/dev/null 2>&1; then
+      [[ -n $(git status --porcelain 2>/dev/null | head -n 1) ]] && git_info+=" %F{214}✱%f"
+    fi
+  fi
+}
+autoload -Uz add-zsh-hook
+add-zsh-hook preexec anamol_preexec
+add-zsh-hook precmd anamol_precmd
+precmd_functions=(anamol_precmd ${precmd_functions:#anamol_precmd})
+
+# =====================================================
+#  EFFECTS  →  C++ binary, ek hi write, 0 delay
+# =====================================================
+anamol_clear()   { command anamol_fx clear; }
+anamol_matrix()  { command anamol_fx matrix "${1:-16}" "${2:-32}" "${3:-92}"; }
+anamol_banner_glitch() { command anamol_fx banner "${2:-1;91}"; }
+anamol_progress(){ command anamol_fx progress "${2:-32}" "$1"; }
+anamol_typewrite(){ command anamol_fx type "${2:-32}" "$1"; }
+
+# ---- Info card helpers ----
+anamol_kv() {
+  printf '  \e[38;5;245m%-9s\e[0m \e[38;5;255m%s\e[0m\n' "$1" "$2"
+}
+
+# System info ek baar hi collect hoti hai (phir cache se turant print).
+typeset -g ANAMOL_TOOLS_CACHE=""
+typeset -gA ANAMOL_INFO
+
+anamol_tools_line() {
+  if [[ -z $ANAMOL_TOOLS_CACHE ]]; then
+    local v=""
+    if command -v python >/dev/null 2>&1; then
+      v+="python $(python -c 'import sys;print(sys.version.split()[0])' 2>/dev/null)   "
+    fi
+    if command -v node >/dev/null 2>&1; then
+      v+="node $(node -v 2>/dev/null)   "
+    fi
+    if command -v git >/dev/null 2>&1; then
+      v+="git $(git --version 2>/dev/null | awk '{print $3}')"
+    fi
+    ANAMOL_TOOLS_CACHE=$v
+  fi
+  [[ -n $ANAMOL_TOOLS_CACHE ]] && anamol_kv "tools" "$ANAMOL_TOOLS_CACHE"
+  return 0
+}
+
+anamol_sysinfo() {
+  local mode=${1:-full}
+  if (( ${#ANAMOL_INFO} == 0 )); then
+    local model android kernel up mem disk tot avail secs
+    model=$(getprop ro.product.model 2>/dev/null)
+    android=$(getprop ro.build.version.release 2>/dev/null)
+    kernel=$(uname -r 2>/dev/null)
+    secs=$(cut -d. -f1 /proc/uptime 2>/dev/null)
+    if [[ -n $secs ]]; then up="$(( secs / 3600 ))h $(( secs % 3600 / 60 ))m"; fi
+    if [[ -r /proc/meminfo ]]; then
+      tot=$(awk '/MemTotal/{print int($2/1024)}' /proc/meminfo 2>/dev/null)
+      avail=$(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo 2>/dev/null)
+      if [[ -n $tot && -n $avail ]]; then mem="$(( tot - avail )) MB / ${tot} MB"; fi
+    fi
+    disk=$(df -h "$HOME" 2>/dev/null | awk 'NR==2{print $3" / "$2" ("$5")"}')
+    ANAMOL_INFO=(
+      user "Anamol" device "$model" android "$android" kernel "$kernel"
+      shell "zsh $ZSH_VERSION" uptime "$up" memory "$mem" storage "$disk"
+    )
+  fi
+  anamol_kv "user" "${ANAMOL_INFO[user]}"
+  [[ -n ${ANAMOL_INFO[device]} ]] && anamol_kv "device" "${ANAMOL_INFO[device]}"
+  [[ -n ${ANAMOL_INFO[android]} ]] && anamol_kv "android" "${ANAMOL_INFO[android]}"
+  if [[ $mode == full ]]; then
+    [[ -n ${ANAMOL_INFO[kernel]} ]] && anamol_kv "kernel" "${ANAMOL_INFO[kernel]}"
+    anamol_kv "shell" "${ANAMOL_INFO[shell]}"
+  fi
+  [[ -n ${ANAMOL_INFO[uptime]} ]] && anamol_kv "uptime" "${ANAMOL_INFO[uptime]}"
+  [[ -n ${ANAMOL_INFO[memory]} ]] && anamol_kv "memory" "${ANAMOL_INFO[memory]}"
+  if [[ $mode == full && -n ${ANAMOL_INFO[storage]} ]]; then
+    anamol_kv "storage" "${ANAMOL_INFO[storage]}"
+  fi
+  return 0
+}
+sysinfo() {
+  ANAMOL_TOOLS_CACHE=""; ANAMOL_INFO=()
+  echo; anamol_sysinfo full; anamol_tools_line; echo
+}
+
+# ---- Hint: sirf BAAKI 2 modes ke commands dikhao ----
+anamol_hint() {
+  case $ANAMOL_MODE in
+    hacker) print -P "%F{240}  d = developer mode  ·  n = normal mode%f" ;;
+    dev)    print -P "%F{240}  h = hacker mode  ·  n = normal mode  ·  devhelp = shortcuts%f" ;;
+    *)      print -P "%F{240}  h = hacker mode  ·  d = developer mode%f" ;;
+  esac
+  echo
+}
+
+# =====================================================
+#  HACKER MODE  (h)  — turant
+# =====================================================
+anamol_hacker() {
+  local style=${1:-quick}
+  ANAMOL_MODE=hacker
+  print -r -- hacker > "$MODE_FILE"
+  printf '\e]11;#000000\a\e]10;#33ff33\a\e]12;#33ff33\a'
+  ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=28'
+  PROMPT=$'%F{red}┌──(%B%F{green}Anamol'"${KALI_SYMBOL}"$'kali%b%F{red})-[%B%F{white}%~%b%F{red}]\n%F{red}└─%B%F{green}#%b%f '
+  RPROMPT=''
+  anamol_clear
+  if [[ $style == full ]]; then
+    anamol_matrix 14
+    anamol_clear
+    anamol_banner_glitch 10 "1;91" "91 92 96 91"
+    print -P "%F{red}   [ H A C K E R   M O D E ]%f"
+    echo
+    anamol_progress "Loading encryption engine" 32
+    anamol_progress "Spoofing MAC address" 32
+    anamol_progress "Routing proxy chain" 32
+    echo
+    anamol_typewrite "[+] User identified : Anamol" 32
+    anamol_typewrite "[+] Access level    : ROOT" 91
+    anamol_typewrite "[+] Status          : ONLINE" 32
+    echo
+    anamol_typewrite ">>> WELCOME, Anamol. THE SYSTEM IS YOURS. <<<" "1;91"
+    echo
+  else
+    anamol_banner_glitch 6 "1;91" "91 92 96 91"
+    print -P "%F{red}   [ H A C K E R   M O D E ]%f"
+    echo
+  fi
+  anamol_hint
+}
+
+# =====================================================
+#  DEVELOPER MODE  (d)  — turant
+# =====================================================
+anamol_dev() {
+  ANAMOL_MODE=dev
+  print -r -- dev > "$MODE_FILE"
+  printf '\e]11;#000000\a\e]10;#cdd6f4\a\e]12;#f5e0dc\a'
+  ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=244'
+  PROMPT=$'\n%F{245}╭─%f${venv_seg}%B%F{111}Anamol%b%f %F{245}at%f %F{176}termux%f %F{245}in%f %F{114}%~%f${git_info}${exec_seg}${status_seg}\n%F{245}╰─%f${arrow_seg}❯%f '
+  RPROMPT=$'%F{245}%*%f'
+  anamol_clear
+  command anamol_fx art 27 33 39 45 51
+  printf '\e[38;5;245m  ──────  D E V E L O P E R   T E R M I N A L  ──────\e[0m\n\n'
+  local hr greet
+  hr=$(date +%H)
+  if (( 10#$hr < 5 )); then greet="Good night"
+  elif (( 10#$hr < 12 )); then greet="Good morning"
+  elif (( 10#$hr < 17 )); then greet="Good afternoon"
+  else greet="Good evening"
+  fi
+  printf '  \e[1;38;5;255m%s, Anamol.\e[0m \e[38;5;245m%s\e[0m\n\n' "$greet" "$(date '+%a, %d %b %Y  %H:%M')"
+  anamol_sysinfo full
+  anamol_tools_line
+  echo
+  anamol_hint
+}
+
+# =====================================================
+#  NORMAL MODE  (n)  — turant
+# =====================================================
+anamol_normal() {
+  local style=${1:-quick}
+  ANAMOL_MODE=normal
+  print -r -- normal > "$MODE_FILE"
+  printf '\e]11;#000000\a\e]10;#9fe8ff\a\e]12;#00e5ff\a'
+  ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=244'
+  PROMPT=$'%F{39}┌──${venv_seg}%F{39}(%B%F{51}Anamol'"${KALI_SYMBOL}"$'kali%b%F{39})-[%B%F{white}%~%b%F{39}]${git_info}${exec_seg}${status_seg}\n%F{39}└─%B${arrow_seg}$%b%f '
+  RPROMPT=$'%F{244}%*%f'
+  anamol_clear
+  if [[ $style == full ]]; then
+    anamol_matrix 8 36 96
+    anamol_clear
+    anamol_banner_glitch 10 "1;96" "96 94 92 96"
+  else
+    anamol_banner_glitch 6 "1;96" "96 94 92 96"
+  fi
+  print -P "%F{39}   [ N O R M A L   M O D E ]%f   %F{245}hacker + developer%f"
+  echo
+  if [[ $style == full ]]; then
+    anamol_typewrite "[+] User   : Anamol" 36
+    anamol_typewrite "[+] Mode   : NORMAL (default)" 96
+    anamol_typewrite "[+] Status : ONLINE" 36
+    echo
+  fi
+  anamol_sysinfo compact
+  anamol_tools_line
+  echo
+  anamol_hint
+}
+
+# ---- Mode switch commands (instant) ----
+h() { anamol_hacker full; }
+d() { anamol_dev; }
+n() { anamol_normal full; }
+
+# ---- Startup: pichla mode wapas laao (pehli baar = normal) ----
+case "$(cat "$MODE_FILE" 2>/dev/null)" in
+  hacker) anamol_hacker quick ;;
+  dev)    anamol_dev ;;
+  *)      anamol_normal quick ;;
+esac
+
+# ---- Syntax highlighting (hamesha sabse last) ----
+[ -f ~/.zsh/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh ] && \
+  source ~/.zsh/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
+
+# guess wale hooks highlighting ke baad, taaki rang bana rahe
+zle -N anamol_line_init _an_start
+zle -N anamol_redraw _an_show
+zle -N anamol_line_finish _an_finish
+add-zle-hook-widget line-init anamol_line_init
+add-zle-hook-widget line-pre-redraw anamol_redraw
+add-zle-hook-widget line-finish anamol_line_finish
+true
+ZSHRC
+
+# ── 7) Seed history: pehle din se suggestions dikhein ─────────────
+if [ ! -s "$HOME/.zsh_history" ]; then
+  cat > "$HOME/.zsh_history" <<'HIST'
+pkg update && pkg upgrade
+pkg install python
+pkg install git
+ls -la
+cd storage/downloads
+python script.py
+git clone
+git status
+ping -c 4 google.com
+termux-setup-storage
+clear
+HIST
+fi
+
+# ── 7b) Super AMOLED black: Termux ka apna background aur UI ─────
+mkdir -p "$HOME/.termux"
+set_prop() {  # file key value
+  touch "$1"
+  [ -f "$1.backup" ] || cp "$1" "$1.backup"
+  sed -i "/^[[:space:]]*$2[[:space:]]*[=:]/d" "$1"
+  [ -z "$(tail -c 1 "$1")" ] || echo >> "$1"
+  echo "$2=$3" >> "$1"
+}
+set_prop "$HOME/.termux/colors.properties" background "#000000"
+set_prop "$HOME/.termux/colors.properties" foreground "#e6e6e6"
+set_prop "$HOME/.termux/colors.properties" cursor "#00e5ff"
+set_prop "$HOME/.termux/termux.properties" use-black-ui true
+
+# ── 8) Zsh ko default shell banao ──────────────────────────────────
+chsh -s zsh 2>/dev/null || true
+command -v termux-reload-settings >/dev/null 2>&1 && termux-reload-settings || true
+
+echo
+echo "[+] Ho gaya! Termux ko poori tarah band karke dobara kholein."
+echo "    h = Hacker  |  d = Developer  |  n = Normal   (ab turant)"
+echo "    typing ke time: sahi command = green, galat command = red, argument = peela"
+echo "    halka text = guess; Right arrow / Tab se lein"
+echo "✨ $WATERMARK"
