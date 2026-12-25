@@ -46,14 +46,28 @@ function encodeAnsiColorRow(row: AsciiColorCell[]): string {
       out += ' ';
       continue;
     }
-    // Slight quantization (nearest 8) keeps script size tight with identical visual color
     const r = Math.min(255, Math.round(cell.r / 8) * 8);
     const g = Math.min(255, Math.round(cell.g / 8) * 8);
     const b = Math.min(255, Math.round(cell.b / 8) * 8);
-    const key = `${r};${g};${b}`;
-    if (key !== lastKey) {
-      out += `\x1b[38;2;${key}m`;
-      lastKey = key;
+
+    const hasBg =
+      cell.bgR !== undefined && cell.bgG !== undefined && cell.bgB !== undefined;
+
+    if (hasBg) {
+      const br = Math.min(255, Math.round(cell.bgR! / 8) * 8);
+      const bg = Math.min(255, Math.round(cell.bgG! / 8) * 8);
+      const bb = Math.min(255, Math.round(cell.bgB! / 8) * 8);
+      const key = `${r};${g};${b}|${br};${bg};${bb}`;
+      if (key !== lastKey) {
+        out += `\x1b[38;2;${r};${g};${b};48;2;${br};${bg};${bb}m`;
+        lastKey = key;
+      }
+    } else {
+      const key = `${r};${g};${b}`;
+      if (key !== lastKey) {
+        out += `\x1b[38;2;${key}m`;
+        lastKey = key;
+      }
     }
     out += cell.ch;
   }

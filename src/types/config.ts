@@ -1,6 +1,14 @@
 export type UiLanguage = 'hi' | 'en';
 export type UiTheme = 'dark' | 'light';
-export type AsciiCharset = 'hash' | 'blocks' | 'detailed' | 'binary';
+export type AsciiCharset =
+  | 'halfblock'
+  | 'braille'
+  | 'detailed'
+  | 'blocks'
+  | 'hash'
+  | 'hex'
+  | 'dots'
+  | 'binary';
 
 export type DeviceTarget = 'termux' | 'linux' | 'kali' | 'windows' | 'macos';
 
@@ -72,6 +80,9 @@ export interface AsciiColorCell {
   r: number;
   g: number;
   b: number;
+  bgR?: number;
+  bgG?: number;
+  bgB?: number;
 }
 
 export interface TerminalConfig {
@@ -98,7 +109,7 @@ export interface TerminalConfig {
   borderRadius: number;
   windowPadding: number;
 
-  // Custom PNG / Drawing Canvas -> # & TrueColor ASCII Art
+  // Custom PNG / Drawing Canvas / Pasted Art -> HD & TrueColor ASCII Art
   customAsciiArt: string[];
   customAsciiColorRows: AsciiColorCell[][];
   asciiColorMode: boolean;
@@ -107,8 +118,11 @@ export interface TerminalConfig {
   asciiInvert: boolean;
   asciiBrightness: number;
   asciiContrast: number;
+  asciiSharpness: number;
+  asciiDither: boolean;
   asciiGrayscale: boolean;
   asciiFileName: string;
+  asciiArtSource: 'canvas' | 'paste';
 
   // Animations (3D & 1D)
   animation3D: AnimationStyle3D;

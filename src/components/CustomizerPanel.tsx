@@ -148,6 +148,8 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
         invert,
         brightness: config.asciiBrightness,
         contrast: config.asciiContrast,
+        sharpness: config.asciiSharpness,
+        dither: config.asciiDither,
         grayscale: config.asciiGrayscale,
       });
       onChange({
@@ -156,6 +158,7 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
         asciiWidth: width,
         asciiCharset: charset,
         asciiInvert: invert,
+        asciiArtSource: 'canvas',
         asciiFileName: fileName ?? config.asciiFileName,
       });
     } catch {
@@ -603,10 +606,10 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
 
               <div className="grid grid-cols-4 gap-1">
                 {[
+                  { id: 'halfblock' as AsciiCharset, label: '▀ HD' },
+                  { id: 'braille' as AsciiCharset, label: '⣿ डॉट' },
+                  { id: 'hex' as AsciiCharset, label: '0F हेक्स' },
                   { id: 'hash' as AsciiCharset, label: '# कला' },
-                  { id: 'blocks' as AsciiCharset, label: '█ ब्लॉक' },
-                  { id: 'detailed' as AsciiCharset, label: '@%#*' },
-                  { id: 'binary' as AsciiCharset, label: '01' },
                 ].map((c) => (
                   <button
                     key={c.id}
@@ -639,8 +642,8 @@ export const CustomizerPanel: React.FC<CustomizerPanelProps> = ({
                 </div>
                 <input
                   type="range"
-                  min={24}
-                  max={60}
+                  min={20}
+                  max={100}
                   step={2}
                   value={config.asciiWidth}
                   onChange={(e) => {

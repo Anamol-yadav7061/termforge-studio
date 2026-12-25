@@ -58,9 +58,13 @@ function sanitizeConfig(raw: Partial<TerminalConfig> | null | undefined): Termin
     lineHeight: num(raw.lineHeight, DEFAULT_CONFIG.lineHeight, 1.2, 2.1),
     borderRadius: num(raw.borderRadius, DEFAULT_CONFIG.borderRadius, 0, 28),
     windowPadding: num(raw.windowPadding, DEFAULT_CONFIG.windowPadding, 8, 40),
-    asciiWidth: num(raw.asciiWidth, DEFAULT_CONFIG.asciiWidth, 20, 68),
+    asciiWidth: num(raw.asciiWidth, DEFAULT_CONFIG.asciiWidth, 20, 100),
     asciiBrightness: num(raw.asciiBrightness, DEFAULT_CONFIG.asciiBrightness, -80, 80),
     asciiContrast: num(raw.asciiContrast, DEFAULT_CONFIG.asciiContrast, -60, 80),
+    asciiSharpness: num(raw.asciiSharpness, DEFAULT_CONFIG.asciiSharpness, 0, 100),
+    asciiDither:
+      typeof raw.asciiDither === 'boolean' ? raw.asciiDither : DEFAULT_CONFIG.asciiDither,
+    asciiArtSource: raw.asciiArtSource === 'paste' ? 'paste' : 'canvas',
     matrixRows: num(raw.matrixRows, DEFAULT_CONFIG.matrixRows, 4, 24),
     previewBatteryPercent: num(raw.previewBatteryPercent, DEFAULT_CONFIG.previewBatteryPercent, 1, 100),
     infoModules: {

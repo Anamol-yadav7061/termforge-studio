@@ -17,9 +17,22 @@ import {
   RotateCw,
   Palette,
   RotateCcw,
+  Shield,
+  ClipboardPaste,
+  FileText,
+  ArrowRightToLine,
 } from 'lucide-react';
 import { AsciiCharset, TerminalConfig, UiLanguage } from '../types/config';
 import { convertCanvasToAscii } from '../utils/pngToAscii';
+import {
+  AsciiFrameStyle,
+  LOGO_PRESETS,
+  LogoPresetId,
+  SAMPLE_PASTED_ART,
+  WatermarkPosition,
+  cleanPastedAscii,
+  drawLogoToCanvas,
+} from '../data/asciiLogos';
 
 interface PictureStudioCardProps {
   lang: UiLanguage;
@@ -27,10 +40,11 @@ interface PictureStudioCardProps {
   onChange: (patch: Partial<TerminalConfig>) => void;
 }
 
+type StudioMode = 'canvas' | 'logos' | 'paste';
 type DrawTool = 'brush' | 'eraser' | 'line' | 'rect' | 'circle' | 'text' | 'symbol';
 
-const CANVAS_W = 480;
-const CANVAS_H = 260;
+const CANVAS_W = 560;
+const CANVAS_H = 300;
 
 const COLOR_SWATCHES = [
   '#F5F5F5',
@@ -46,11 +60,37 @@ const COLOR_SWATCHES = [
 
 const QUICK_SYMBOLS = ['★', '◆', '⚡', '♥', '>_', '#', '@', '✦', '♛', '▲', '●', '☠'];
 
-const CHARSET_OPTIONS: { id: AsciiCharset; labelHi: string; labelEn: string }[] = [
-  { id: 'hash', labelHi: '# हैश', labelEn: '# Hash' },
-  { id: 'blocks', labelHi: '█ ब्लॉक', labelEn: '█ Block' },
-  { id: 'detailed', labelHi: '@%#* डिटेल', labelEn: '@%#* Detail' },
-  { id: 'binary', labelHi: '01 बाइनरी', labelEn: '01 Binary' },
+const CHARSET_OPTIONS: {
+  id: AsciiCharset;
+  labelHi: string;
+  labelEn: string;
+  hintHi: string;
+  hintEn: string;
+}[] = [
+  { id: 'halfblock', labelHi: '▀ HD पिक्सल', labelEn: '▀ HD Pixel', hintHi: 'सबसे साफ़ 2px/अक्षर', hintEn: 'Crispest 2px/cell' },
+  { id: 'braille', labelHi: '⣿ HD डॉट', labelEn: '⣿ HD Braille', hintHi: '8 डॉट/अक्षर पोर्ट्रेट', hintEn: '8 dots/cell detail' },
+  { id: 'detailed', labelHi: 'A@ डिटेल', labelEn: 'A@ Detail', hintHi: 'गहरा ASCII शेडिंग', hintEn: 'Fine ASCII ramp' },
+  { id: 'blocks', labelHi: '█ ब्लॉक', labelEn: '█ Blocks', hintHi: 'सॉफ्ट ब्लॉक शेड', hintEn: 'Shaded blocks' },
+  { id: 'hash', labelHi: '# हैश', labelEn: '# Hash', hintHi: 'क्लासिक # आर्ट', hintEn: 'Classic # art' },
+  { id: 'hex', labelHi: '0F हेक्स', labelEn: '0F Hex', hintHi: 'हेक्साडेसिमल ग्रिड', hintEn: 'Hex density grid' },
+  { id: 'dots', labelHi: '• डॉट्स', labelEn: '• Dots', hintHi: 'मिनिमल डॉट आर्ट', hintEn: 'Clean dot matrix' },
+  { id: 'binary', labelHi: '01 बाइनरी', labelEn: '01 Binary', hintHi: '0 और 1 मैट्रिक्स', hintEn: '0/1 matrix art' },
+];
+
+const WATERMARK_POSITIONS: { id: WatermarkPosition; labelHi: string; labelEn: string }[] = [
+  { id: 'bottom-right', labelHi: 'नीचे दाएँ', labelEn: 'Bottom Right' },
+  { id: 'bottom-left', labelHi: 'नीचे बाएँ', labelEn: 'Bottom Left' },
+  { id: 'top-right', labelHi: 'ऊपर दाएँ', labelEn: 'Top Right' },
+  { id: 'top-left', labelHi: 'ऊपर बाएँ', labelEn: 'Top Left' },
+  { id: 'center', labelHi: 'बीच में', labelEn: 'Center' },
+];
+
+const FRAME_OPTIONS: { id: AsciiFrameStyle; labelHi: string; labelEn: string }[] = [
+  { id: 'none', labelHi: 'कोई नहीं', labelEn: 'None' },
+  { id: 'single', labelHi: '┌─ सिंगल', labelEn: '┌─ Single' },
+  { id: 'double', labelHi: '╔═ डबल', labelEn: '╔═ Double' },
+  { id: 'heavy', labelHi: '┏━ बोल्ड', labelEn: '┏━ Heavy' },
+  { id: 'ascii', labelHi: '+- सादा', labelEn: '+- ASCII' },
 ];
 
 export const PictureStudioCard: React.FC<PictureStudioCardProps> = ({
@@ -61,22 +101,43 @@ export const PictureStudioCard: React.FC<PictureStudioCardProps> = ({
   const isHi = lang === 'hi';
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const txtFileRef = useRef<HTMLInputElement>(null);
   const historyRef = useRef<ImageData[]>([]);
   const historyIdxRef = useRef<number>(-1);
   const snapshotBeforeShapeRef = useRef<ImageData | null>(null);
   const startPtRef = useRef<{ x: number; y: number } | null>(null);
   const drawingRef = useRef<boolean>(false);
 
+  const [mode, setMode] = useState<StudioMode>('canvas');
   const [tool, setTool] = useState<DrawTool>('brush');
-  const [brushColor, setBrushColor] = useState('#ffffff');
+  const [brushColor, setBrushColor] = useState('#F5F5F5');
   const [brushSize, setBrushSize] = useState(8);
   const [stampText, setStampText] = useState(config.username || 'ANMOL');
   const [stampSymbol, setStampSymbol] = useState('⚡');
-  const [stampSize, setStampSize] = useState(42);
+  const [stampSize, setStampSize] = useState(44);
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
   const [hasContent, setHasContent] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [infoMsg, setInfoMsg] = useState<string | null>(null);
+
+  // Logo & Watermark controls
+  const [selectedLogo, setSelectedLogo] = useState<LogoPresetId>('kali');
+  const [logoColor, setLogoColor] = useState('#38bdf8');
+  const [watermarkPos, setWatermarkPos] = useState<WatermarkPosition>('bottom-right');
+  const [watermarkSize, setWatermarkSize] = useState(72);
+  const [watermarkOpacity, setWatermarkOpacity] = useState(75);
+  const [watermarkLabel, setWatermarkLabel] = useState('Termux');
+
+  // Paste / .txt ASCII Art controls
+  const [rawPaste, setRawPaste] = useState<string>('');
+  const [pasteStripAnsi, setPasteStripAnsi] = useState(true);
+  const [pasteTrim, setPasteTrim] = useState(true);
+  const [pasteFlipH, setPasteFlipH] = useState(false);
+  const [pasteMaxW, setPasteMaxW] = useState(72);
+  const [pasteFrame, setPasteFrame] = useState<AsciiFrameStyle>('none');
+  const [pasteTitle, setPasteTitle] = useState('');
+  const [pasteWatermarkTag, setPasteWatermarkTag] = useState('');
 
   const syncHistoryFlags = () => {
     setCanUndo(historyIdxRef.current > 0);
@@ -99,55 +160,49 @@ export const PictureStudioCard: React.FC<PictureStudioCardProps> = ({
     syncHistoryFlags();
   }, []);
 
-  const syncToAscii = useCallback(
-    (
-      overrideOpts?: Partial<{
-        width: number;
-        charset: AsciiCharset;
-        invert: boolean;
-        brightness: number;
-        contrast: number;
-        grayscale: boolean;
-      }>
-    ) => {
-      const canvas = canvasRef.current;
-      if (!canvas) return;
-      const result = convertCanvasToAscii(canvas, {
-        width: overrideOpts?.width ?? config.asciiWidth,
-        charset: overrideOpts?.charset ?? config.asciiCharset,
-        invert: overrideOpts?.invert ?? config.asciiInvert,
-        brightness: overrideOpts?.brightness ?? config.asciiBrightness,
-        contrast: overrideOpts?.contrast ?? config.asciiContrast,
-        grayscale: overrideOpts?.grayscale ?? config.asciiGrayscale,
+  const syncToAscii = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const result = convertCanvasToAscii(canvas, {
+      width: config.asciiWidth,
+      charset: config.asciiCharset,
+      invert: config.asciiInvert,
+      brightness: config.asciiBrightness,
+      contrast: config.asciiContrast,
+      sharpness: config.asciiSharpness,
+      dither: config.asciiDither,
+      grayscale: config.asciiGrayscale,
+    });
+
+    const nonEmpty = result.lines.some((line) => line.trim().length > 0);
+    if (nonEmpty) {
+      onChange({
+        customAsciiArt: result.lines,
+        customAsciiColorRows: result.colorRows,
+        asciiArtSource: 'canvas',
       });
+    } else {
+      setHasContent(false);
+      onChange({
+        customAsciiArt: [],
+        customAsciiColorRows: [],
+        asciiFileName: '',
+        asciiArtSource: 'canvas',
+      });
+    }
+  }, [
+    config.asciiWidth,
+    config.asciiCharset,
+    config.asciiInvert,
+    config.asciiBrightness,
+    config.asciiContrast,
+    config.asciiSharpness,
+    config.asciiDither,
+    config.asciiGrayscale,
+    onChange,
+  ]);
 
-      const nonEmpty = result.lines.some((line) => line.trim().length > 0);
-      if (nonEmpty) {
-        onChange({
-          customAsciiArt: result.lines,
-          customAsciiColorRows: result.colorRows,
-        });
-      } else {
-        setHasContent(false);
-        onChange({
-          customAsciiArt: [],
-          customAsciiColorRows: [],
-          asciiFileName: '',
-        });
-      }
-    },
-    [
-      config.asciiWidth,
-      config.asciiCharset,
-      config.asciiInvert,
-      config.asciiBrightness,
-      config.asciiContrast,
-      config.asciiGrayscale,
-      onChange,
-    ]
-  );
-
-  // Initialize crisp black canvas background on mount for terminal ASCII contrast
+  // Initialize crisp #000000 canvas on mount
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -158,9 +213,9 @@ export const PictureStudioCard: React.FC<PictureStudioCardProps> = ({
     pushSnapshot();
   }, [pushSnapshot]);
 
-  // Re-convert whenever filters or charset change (if user has drawn or uploaded)
+  // Re-convert whenever clarity/filter settings change (when in canvas mode)
   useEffect(() => {
-    if (!hasContent) return;
+    if (!hasContent || config.asciiArtSource === 'paste') return;
     syncToAscii();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
@@ -169,8 +224,15 @@ export const PictureStudioCard: React.FC<PictureStudioCardProps> = ({
     config.asciiInvert,
     config.asciiBrightness,
     config.asciiContrast,
+    config.asciiSharpness,
+    config.asciiDither,
     config.asciiGrayscale,
   ]);
+
+  const flashInfo = (msg: string) => {
+    setErrorMsg(null);
+    setInfoMsg(msg);
+  };
 
   const getCanvasCoords = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current!;
@@ -207,7 +269,7 @@ export const PictureStudioCard: React.FC<PictureStudioCardProps> = ({
     try {
       canvas.setPointerCapture(e.pointerId);
     } catch {
-      // Ignore pointer capture errors on synthetic/unsupported events
+      // Ignore synthetic events
     }
     drawingRef.current = true;
     startPtRef.current = { x, y };
@@ -323,11 +385,13 @@ export const PictureStudioCard: React.FC<PictureStudioCardProps> = ({
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     setHasContent(false);
     setErrorMsg(null);
+    setInfoMsg(null);
     pushSnapshot();
     onChange({
       customAsciiArt: [],
       customAsciiColorRows: [],
       asciiFileName: '',
+      asciiArtSource: 'canvas',
     });
   };
 
@@ -372,15 +436,13 @@ export const PictureStudioCard: React.FC<PictureStudioCardProps> = ({
     if (!file) return;
     if (!file.type.startsWith('image/')) {
       setErrorMsg(
-        isHi
-          ? 'कृपया PNG, JPG या WebP फ़ोटो चुनें।'
-          : 'Please select a PNG, JPG, or WebP image.'
+        isHi ? 'कृपया PNG, JPG या WebP फ़ोटो चुनें।' : 'Please select a PNG, JPG, or WebP image.'
       );
       return;
     }
-    if (file.size > 6 * 1024 * 1024) {
+    if (file.size > 8 * 1024 * 1024) {
       setErrorMsg(
-        isHi ? 'फ़ोटो का आकार 6 MB से कम रखें।' : 'Please keep image size under 6 MB.'
+        isHi ? 'फ़ोटो का आकार 8 MB से कम रखें।' : 'Please keep image size under 8 MB.'
       );
       return;
     }
@@ -393,12 +455,18 @@ export const PictureStudioCard: React.FC<PictureStudioCardProps> = ({
       if (typeof reader.result !== 'string') return;
       const img = new Image();
       img.onerror = () => {
-        setErrorMsg(isHi ? 'यह फ़ोटो लोड नहीं हो सकी। दूसरी PNG/JPG चुनें।' : 'Could not decode image. Please try another PNG/JPG.');
+        setErrorMsg(
+          isHi
+            ? 'यह फ़ोटो लोड नहीं हो सकी। दूसरी PNG/JPG चुनें।'
+            : 'Could not decode image. Please try another PNG/JPG.'
+        );
       };
       img.onload = () => {
         const canvas = canvasRef.current;
         const ctx = canvas?.getContext('2d');
         if (!canvas || !ctx) return;
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
         ctx.fillStyle = '#000000';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         const ratio = Math.min(canvas.width / img.width, canvas.height / img.height);
@@ -408,14 +476,225 @@ export const PictureStudioCard: React.FC<PictureStudioCardProps> = ({
         const dy = (canvas.height - drawH) / 2;
         ctx.drawImage(img, dx, dy, drawW, drawH);
         setHasContent(true);
-        onChange({ asciiFileName: file.name });
+        onChange({ asciiFileName: file.name, asciiArtSource: 'canvas' });
         pushSnapshot();
         syncToAscii();
+        flashInfo(
+          isHi
+            ? `"${file.name}" HD मोड में लोड हो गई — नीचे साफ़-साफ़ टर्मिनल प्रीव्यू देखें।`
+            : `Loaded "${file.name}" in HD mode — see the crisp preview below.`
+        );
       };
       img.src = reader.result;
     };
     reader.readAsDataURL(file);
     e.target.value = '';
+  };
+
+  // Logo & Watermark handlers
+  const handleLoadLogoAsArt = (logoId: LogoPresetId, customHex?: string) => {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return;
+    const preset = LOGO_PRESETS.find((l) => l.id === logoId);
+    const fillHex = customHex || preset?.defaultColor || logoColor;
+
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    drawLogoToCanvas(ctx, logoId, canvas.width / 2, canvas.height / 2, 220, fillHex, 1);
+
+    setHasContent(true);
+    setSelectedLogo(logoId);
+    setLogoColor(fillHex);
+    onChange({
+      asciiFileName: `${logoId}-logo`,
+      asciiArtSource: 'canvas',
+    });
+    pushSnapshot();
+    syncToAscii();
+    flashInfo(
+      isHi
+        ? `${preset?.labelHi || logoId} लोगो मुख्य आर्ट के रूप में लग गया!`
+        : `${preset?.labelEn || logoId} logo loaded as main art!`
+    );
+  };
+
+  const handleStampLogoWatermark = () => {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return;
+
+    const pad = Math.round(watermarkSize * 0.62) + 14;
+    let cx = canvas.width - pad;
+    let cy = canvas.height - pad;
+    if (watermarkPos === 'bottom-left') {
+      cx = pad;
+      cy = canvas.height - pad;
+    } else if (watermarkPos === 'top-right') {
+      cx = canvas.width - pad;
+      cy = pad;
+    } else if (watermarkPos === 'top-left') {
+      cx = pad;
+      cy = pad;
+    } else if (watermarkPos === 'center') {
+      cx = canvas.width / 2;
+      cy = canvas.height / 2;
+    }
+
+    drawLogoToCanvas(
+      ctx,
+      selectedLogo,
+      cx,
+      cy,
+      watermarkSize,
+      logoColor,
+      watermarkOpacity / 100
+    );
+
+    if (watermarkLabel.trim()) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0.2, watermarkOpacity / 100);
+      ctx.fillStyle = logoColor;
+      ctx.font = '700 13px "JetBrains Mono", ui-monospace, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(watermarkLabel.trim(), cx, Math.min(canvas.height - 8, cy + watermarkSize * 0.56));
+      ctx.restore();
+    }
+
+    setHasContent(true);
+    onChange({ asciiArtSource: 'canvas' });
+    pushSnapshot();
+    syncToAscii();
+    flashInfo(
+      isHi
+        ? 'वॉटरमार्क लोगो कैनवास पर जुड़ गया!'
+        : 'Watermark logo stamped onto canvas!'
+    );
+  };
+
+  // Paste / .txt file handlers
+  const applyPastedText = useCallback(
+    (sourceText: string, fileLabel?: string) => {
+      const cleaned = cleanPastedAscii(sourceText, {
+        stripAnsi: pasteStripAnsi,
+        trimEdges: pasteTrim,
+        flipHorizontal: pasteFlipH,
+        maxWidth: pasteMaxW,
+        frame: pasteFrame,
+        title: pasteTitle,
+        watermarkTag: pasteWatermarkTag,
+      });
+      if (cleaned.length === 0) {
+        onChange({ customAsciiArt: [], customAsciiColorRows: [], asciiFileName: '' });
+        return;
+      }
+      onChange({
+        customAsciiArt: cleaned,
+        customAsciiColorRows: [],
+        asciiArtSource: 'paste',
+        asciiFileName: fileLabel ?? (config.asciiFileName || 'custom-paste.txt'),
+      });
+    },
+    [
+      pasteStripAnsi,
+      pasteTrim,
+      pasteFlipH,
+      pasteMaxW,
+      pasteFrame,
+      pasteTitle,
+      pasteWatermarkTag,
+      config.asciiFileName,
+      onChange,
+    ]
+  );
+
+  // Re-apply pasted text automatically whenever its formatting options change
+  useEffect(() => {
+    if (mode !== 'paste' || !rawPaste.trim()) return;
+    applyPastedText(rawPaste);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    pasteStripAnsi,
+    pasteTrim,
+    pasteFlipH,
+    pasteMaxW,
+    pasteFrame,
+    pasteTitle,
+    pasteWatermarkTag,
+  ]);
+
+  const handleImportTxtFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 512 * 1024) {
+      setErrorMsg(
+        isHi ? 'टेक्स्ट फ़ाइल का आकार 512 KB से कम रखें।' : 'Please keep text files under 512 KB.'
+      );
+      return;
+    }
+    const reader = new FileReader();
+    reader.onerror = () => {
+      setErrorMsg(isHi ? 'टेक्स्ट फ़ाइल पढ़ने में समस्या आई।' : 'Failed to read text file.');
+    };
+    reader.onload = () => {
+      const content = typeof reader.result === 'string' ? reader.result : '';
+      setRawPaste(content);
+      setMode('paste');
+      applyPastedText(content, file.name);
+      flashInfo(
+        isHi
+          ? `"${file.name}" लोड हो गई — इसे नीचे कस्टमाइज़ करें या टर्मिनल में देखें।`
+          : `Imported "${file.name}" — customize below or preview in terminal.`
+      );
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  const handleSendPasteToCanvas = () => {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return;
+    const cleaned = cleanPastedAscii(rawPaste, {
+      stripAnsi: pasteStripAnsi,
+      trimEdges: pasteTrim,
+      flipHorizontal: pasteFlipH,
+      maxWidth: pasteMaxW,
+      frame: pasteFrame,
+      title: pasteTitle,
+      watermarkTag: pasteWatermarkTag,
+    });
+    if (cleaned.length === 0) return;
+
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    const maxCols = Math.max(...cleaned.map((l) => l.length), 1);
+    const fontSize = Math.max(
+      7,
+      Math.min(20, Math.floor(Math.min((canvas.width - 28) / (maxCols * 0.62), (canvas.height - 28) / (cleaned.length * 1.15))))
+    );
+    ctx.fillStyle = brushColor;
+    ctx.font = `700 ${fontSize}px "JetBrains Mono", ui-monospace, monospace`;
+    ctx.textBaseline = 'top';
+    const lineH = fontSize * 1.15;
+    const blockH = cleaned.length * lineH;
+    const blockW = maxCols * fontSize * 0.6;
+    const startX = Math.max(12, (canvas.width - blockW) / 2);
+    const startY = Math.max(12, (canvas.height - blockH) / 2);
+    cleaned.forEach((line, idx) => {
+      ctx.fillText(line, startX, startY + idx * lineH);
+    });
+
+    setHasContent(true);
+    setMode('canvas');
+    pushSnapshot();
+    syncToAscii();
+    flashInfo(
+      isHi
+        ? 'पेस्ट किया गया डिज़ाइन कैनवास पर आ गया — अब इस पर ब्रश या लोगो वॉटरमार्क लगाएँ!'
+        : 'Sent design to canvas — now draw or stamp logos over it!'
+    );
   };
 
   const handleDownloadPng = () => {
@@ -467,20 +746,20 @@ export const PictureStudioCard: React.FC<PictureStudioCardProps> = ({
   return (
     <div className="ui-card p-5 sm:p-6 rounded-xl space-y-5">
       {/* Top Heading + Primary Upload / Save Actions */}
-      <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-[var(--ui-border)]">
-        <div className="space-y-1">
+      <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-[var(--border)]">
+        <div className="space-y-1 max-w-2xl">
           <h3
-            className="text-lg font-bold text-[var(--ui-text)]"
+            className="text-lg font-bold text-[var(--text-primary)]"
             style={{ fontFamily: 'var(--font-display)' }}
           >
             {isHi
-              ? 'पिक्चर व ड्रॉइंग स्टूडियो (फ़ोटो या कैनवास से टर्मिनल आर्ट)'
-              : 'Picture & Drawing Studio (Photo or Canvas to Terminal Art)'}
+              ? 'HD पिक्चर, लोगो वॉटरमार्क व पेस्ट स्टूडियो'
+              : 'HD Picture, Logo Watermark & Paste Studio'}
           </h3>
-          <p className="text-xs text-[var(--ui-muted)]">
+          <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
             {isHi
-              ? 'अपनी PNG/JPG फ़ोटो अपलोड करें या सीधे नीचे कैनवास पर चित्र बनाएँ — यह तुरंत टर्मिनल प्रीव्यू, .sh और .py फ़ाइल में जुड़ जाएगा।'
-              : 'Upload any PNG/JPG photo or draw directly on the canvas below — it updates your live terminal preview, .sh, and .py exports instantly.'}
+              ? 'अपनी फ़ोटो को HD पिक्सल ब्लॉक (▀) या HD डॉट मैट्रिक्स (⣿) में एकदम साफ़ बनाएँ, Kali/Termux लोगो वॉटरमार्क लगाएँ, या खुद का डिज़ाइन पेस्ट / .txt फ़ाइल से जोड़ें।'
+              : 'Render sharp HD photos with TrueColor half-blocks (▀) or 8-dot Braille (⣿), stamp Kali/Termux watermark logos, or paste/import any .txt ASCII art.'}
           </p>
         </div>
 
@@ -492,18 +771,33 @@ export const PictureStudioCard: React.FC<PictureStudioCardProps> = ({
             onChange={handleUploadFile}
             className="hidden"
           />
+          <input
+            ref={txtFileRef}
+            type="file"
+            accept=".txt,.ans,.asc,.nfo,text/plain"
+            onChange={handleImportTxtFile}
+            className="hidden"
+          />
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
-            className="ui-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
+            className="ui-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Upload className="w-3.5 h-3.5" />
             {isHi ? 'फ़ोटो अपलोड करें' : 'Upload Photo'}
           </button>
           <button
             type="button"
+            onClick={() => txtFileRef.current?.click()}
+            className="ui-btn-secondary inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <FileText className="w-3.5 h-3.5" />
+            {isHi ? '.TXT आर्ट खोलें' : 'Open .TXT Art'}
+          </button>
+          <button
+            type="button"
             onClick={handleDownloadPng}
-            className="ui-btn-secondary inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="ui-btn-secondary inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
             {isHi ? 'PNG सेव करें' : 'Save PNG'}
@@ -511,99 +805,417 @@ export const PictureStudioCard: React.FC<PictureStudioCardProps> = ({
         </div>
       </div>
 
+      {/* Mode Switcher: Draw/Photo | Logos & Watermarks | Paste / .TXT */}
+      <div className="inline-flex items-center gap-1 p-1 ui-surface-muted rounded-lg overflow-x-auto max-w-full">
+        <button
+          type="button"
+          onClick={() => setMode('canvas')}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md whitespace-nowrap shrink-0 cursor-pointer ${
+            mode === 'canvas'
+              ? 'bg-[var(--surface-hover)] text-[var(--text-primary)] border border-[var(--border)]'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent'
+          }`}
+        >
+          <Brush className="w-3.5 h-3.5" />
+          {isHi ? 'फ़ोटो व ड्रॉइंग कैनवास' : 'Photo & Canvas'}
+        </button>
+        <button
+          type="button"
+          onClick={() => setMode('logos')}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md whitespace-nowrap shrink-0 cursor-pointer ${
+            mode === 'logos'
+              ? 'bg-[var(--surface-hover)] text-[var(--text-primary)] border border-[var(--border)]'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent'
+          }`}
+        >
+          <Shield className="w-3.5 h-3.5" />
+          {isHi ? 'Kali / Termux लोगो व वॉटरमार्क' : 'Kali / Termux Logos'}
+        </button>
+        <button
+          type="button"
+          onClick={() => setMode('paste')}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md whitespace-nowrap shrink-0 cursor-pointer ${
+            mode === 'paste'
+              ? 'bg-[var(--surface-hover)] text-[var(--text-primary)] border border-[var(--border)]'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent'
+          }`}
+        >
+          <ClipboardPaste className="w-3.5 h-3.5" />
+          {isHi ? 'पेस्ट / .TXT कस्टमाइज़र' : 'Paste / .TXT Art'}
+        </button>
+      </div>
+
       {errorMsg && (
-        <p className="text-xs font-medium text-[var(--text-primary)]">{errorMsg}</p>
+        <p className="text-xs font-medium text-[var(--text-primary)] border border-[var(--accent)] bg-[var(--surface-hover)] px-3 py-2 rounded-lg">
+          {errorMsg}
+        </p>
+      )}
+      {infoMsg && !errorMsg && (
+        <p className="text-xs text-[var(--text-secondary)]">{infoMsg}</p>
       )}
 
-      {/* Main 2-Column Workspace: Canvas Left + Controls Right */}
+      {/* Main 2-Column Workspace: Left Active Area + Right HD Controls */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left: Interactive Drawing Canvas */}
+        {/* Left: Canvas (always mounted so photos & logos persist across mode switches) */}
         <div className="lg:col-span-7 space-y-3">
-          {/* Drawing Tool Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {toolsList.map((t) => {
-                const active = tool === t.id;
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => setTool(t.id)}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      active
-                        ? 'bg-[var(--ui-active-bg)] text-[var(--ui-active-text)] border-[var(--ui-text)]'
-                        : 'bg-transparent text-[var(--ui-muted)] border-[var(--ui-border)] hover:text-[var(--ui-text)] hover:bg-[var(--ui-surface-2)]'
-                    }`}
+          {mode === 'canvas' && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {toolsList.map((t) => {
+                  const active = tool === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setTool(t.id)}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        active
+                          ? 'bg-[var(--surface-hover)] text-[var(--text-primary)] border-[var(--accent)]'
+                          : 'bg-transparent text-[var(--text-secondary)] border-[var(--border)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)]'
+                      }`}
+                    >
+                      {t.icon}
+                      {isHi ? t.labelHi : t.labelEn}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleUndo}
+                  disabled={!canUndo}
+                  title={isHi ? 'वापस जाएँ' : 'Undo'}
+                  aria-label="Undo"
+                  className="ui-btn-secondary p-1.5 rounded-lg disabled:opacity-35 cursor-pointer"
+                >
+                  <Undo2 className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRedo}
+                  disabled={!canRedo}
+                  title={isHi ? 'आगे जाएँ' : 'Redo'}
+                  aria-label="Redo"
+                  className="ui-btn-secondary p-1.5 rounded-lg disabled:opacity-35 cursor-pointer"
+                >
+                  <Redo2 className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleTransform('flipH')}
+                  title={isHi ? 'आड़ा पलटें' : 'Flip Horizontal'}
+                  aria-label="Flip Horizontal"
+                  className="ui-btn-secondary p-1.5 rounded-lg cursor-pointer"
+                >
+                  <FlipHorizontal2 className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleTransform('flipV')}
+                  title={isHi ? 'खड़ा पलटें' : 'Flip Vertical'}
+                  aria-label="Flip Vertical"
+                  className="ui-btn-secondary p-1.5 rounded-lg cursor-pointer"
+                >
+                  <FlipVertical2 className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleTransform('rotate90')}
+                  title={isHi ? '90° घुमाएँ' : 'Rotate 90 degrees'}
+                  aria-label="Rotate 90 degrees"
+                  className="ui-btn-secondary p-1.5 rounded-lg cursor-pointer"
+                >
+                  <RotateCw className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleClearCanvas}
+                  title={isHi ? 'कैनवास साफ़ करें' : 'Clear canvas'}
+                  aria-label="Clear canvas"
+                  className="ui-btn-secondary p-1.5 rounded-lg hover:text-[var(--text-primary)] cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Logos & Watermark Controls Panel */}
+          {mode === 'logos' && (
+            <div className="space-y-4 p-4 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border)]">
+              <div className="space-y-2">
+                <div className="text-xs font-semibold text-[var(--text-primary)]">
+                  {isHi
+                    ? 'लोगो चुनें (मुख्य आर्ट या फ़ोटो के अंदर वॉटरमार्क)'
+                    : 'Choose Logo (Main Art or Watermark Stamp)'}
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {LOGO_PRESETS.map((logo) => {
+                    const active = selectedLogo === logo.id;
+                    return (
+                      <button
+                        key={logo.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedLogo(logo.id);
+                          setLogoColor(logo.defaultColor);
+                          setWatermarkLabel(logo.tag);
+                        }}
+                        className={`px-2.5 py-2 rounded-lg border text-left transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[var(--surface-hover)] border-[var(--accent)] text-[var(--text-primary)]'
+                            : 'bg-[var(--surface)] border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                        }`}
+                      >
+                        <div className="text-xs font-semibold truncate">
+                          {isHi ? logo.labelHi : logo.labelEn}
+                        </div>
+                        <div className="text-[10px] font-mono opacity-75">{logo.tag}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <label className="space-y-1 text-[var(--text-secondary)]">
+                  <span>{isHi ? 'वॉटरमार्क की जगह' : 'Watermark Position'}</span>
+                  <select
+                    value={watermarkPos}
+                    onChange={(e) => setWatermarkPos(e.target.value as WatermarkPosition)}
+                    className="ui-input w-full px-2.5 py-1.5 text-xs rounded-lg cursor-pointer"
                   >
-                    {t.icon}
-                    {isHi ? t.labelHi : t.labelEn}
+                    {WATERMARK_POSITIONS.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {isHi ? p.labelHi : p.labelEn}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="space-y-1 text-[var(--text-secondary)]">
+                  <span>{isHi ? 'लोगो के नीचे टेक्स्ट (वैकल्पिक)' : 'Label under watermark'}</span>
+                  <input
+                    type="text"
+                    value={watermarkLabel}
+                    onChange={(e) => setWatermarkLabel(e.target.value)}
+                    placeholder="Kali / Termux / @name"
+                    maxLength={18}
+                    className="ui-input w-full px-2.5 py-1.5 text-xs font-mono rounded-lg"
+                  />
+                </label>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 text-[11px] text-[var(--text-secondary)] tabular-nums">
+                <label className="space-y-1">
+                  <span className="flex justify-between">
+                    <span>{isHi ? 'वॉटरमार्क साइज़' : 'Watermark Size'}</span>
+                    <span>{watermarkSize}px</span>
+                  </span>
+                  <input
+                    type="range"
+                    min={34}
+                    max={180}
+                    value={watermarkSize}
+                    onChange={(e) => setWatermarkSize(Number(e.target.value))}
+                    className="w-full cursor-pointer"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="flex justify-between">
+                    <span>{isHi ? 'पारदर्शिता (Opacity)' : 'Opacity'}</span>
+                    <span>{watermarkOpacity}%</span>
+                  </span>
+                  <input
+                    type="range"
+                    min={20}
+                    max={100}
+                    value={watermarkOpacity}
+                    onChange={(e) => setWatermarkOpacity(Number(e.target.value))}
+                    className="w-full cursor-pointer"
+                  />
+                </label>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="inline-flex items-center gap-2 text-xs text-[var(--text-secondary)] mr-2">
+                  <span>{isHi ? 'रंग:' : 'Color:'}</span>
+                  <input
+                    type="color"
+                    value={logoColor}
+                    onChange={(e) => setLogoColor(e.target.value)}
+                    className="w-7 h-7 rounded cursor-pointer bg-transparent border-0"
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={() => handleLoadLogoAsArt(selectedLogo, logoColor)}
+                  className="ui-btn-primary px-3.5 py-1.5 text-xs font-semibold rounded-lg cursor-pointer whitespace-nowrap"
+                >
+                  {isHi ? 'मुख्य आर्ट बनाएँ' : 'Load as Main Art'}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleStampLogoWatermark}
+                  className="ui-btn-secondary px-3.5 py-1.5 text-xs font-medium rounded-lg cursor-pointer whitespace-nowrap"
+                >
+                  {isHi ? 'फ़ोटो पर वॉटरमार्क लगाएँ' : 'Stamp as Watermark'}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Paste / .TXT ASCII Art Editor Panel */}
+          {mode === 'paste' && (
+            <div className="space-y-3 p-4 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border)]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[var(--text-primary)]">
+                  {isHi
+                    ? 'अपना ASCII / ब्लॉक / बॉक्स डिज़ाइन यहाँ पेस्ट करें'
+                    : 'Paste Your Custom ASCII / Unicode / .TXT Design'}
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRawPaste(SAMPLE_PASTED_ART);
+                      applyPastedText(SAMPLE_PASTED_ART, 'sample-kali.txt');
+                    }}
+                    className="ui-btn-secondary px-2.5 py-1 text-[11px] rounded-md cursor-pointer"
+                  >
+                    {isHi ? 'सैंपल लोड करें' : 'Load Sample'}
                   </button>
-                );
-              })}
-            </div>
+                  <button
+                    type="button"
+                    onClick={() => txtFileRef.current?.click()}
+                    className="ui-btn-secondary px-2.5 py-1 text-[11px] rounded-md cursor-pointer"
+                  >
+                    {isHi ? '.TXT अपलोड' : 'Upload .TXT'}
+                  </button>
+                </div>
+              </div>
 
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={handleUndo}
-                disabled={!canUndo}
-                title={isHi ? 'वापस जाएँ' : 'Undo'}
-                aria-label="Undo"
-                className="ui-btn-secondary p-1.5 rounded-lg disabled:opacity-35 cursor-pointer"
-              >
-                <Undo2 className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={handleRedo}
-                disabled={!canRedo}
-                title={isHi ? 'आगे जाएँ' : 'Redo'}
-                aria-label="Redo"
-                className="ui-btn-secondary p-1.5 rounded-lg disabled:opacity-35 cursor-pointer"
-              >
-                <Redo2 className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => handleTransform('flipH')}
-                title={isHi ? 'आड़ा पलटें' : 'Flip Horizontal'}
-                aria-label="Flip Horizontal"
-                className="ui-btn-secondary p-1.5 rounded-lg cursor-pointer"
-              >
-                <FlipHorizontal2 className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => handleTransform('flipV')}
-                title={isHi ? 'खड़ा पलटें' : 'Flip Vertical'}
-                aria-label="Flip Vertical"
-                className="ui-btn-secondary p-1.5 rounded-lg cursor-pointer"
-              >
-                <FlipVertical2 className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => handleTransform('rotate90')}
-                title={isHi ? '90° घुमाएँ' : 'Rotate 90 degrees'}
-                aria-label="Rotate 90 degrees"
-                className="ui-btn-secondary p-1.5 rounded-lg cursor-pointer"
-              >
-                <RotateCw className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={handleClearCanvas}
-                title={isHi ? 'कैनवास साफ़ करें' : 'Clear canvas'}
-                aria-label="Clear canvas"
-                className="ui-btn-secondary p-1.5 rounded-lg hover:text-[var(--text-primary)] cursor-pointer"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
+              <textarea
+                value={rawPaste}
+                onChange={(e) => {
+                  setRawPaste(e.target.value);
+                  applyPastedText(e.target.value);
+                }}
+                placeholder={
+                  isHi
+                    ? 'कोई भी ASCII, Braille, ब्लॉक या .txt डिज़ाइन यहाँ पेस्ट करें...\nयह तुरंत नीचे लाइव टर्मिनल में दिख जाएगा!'
+                    : 'Paste any ASCII, Braille, block, or .txt art here...\nIt updates your live terminal preview and exports instantly!'
+                }
+                rows={8}
+                className="ui-input w-full p-3 text-[11px] font-mono leading-[1.15] rounded-lg resize-y whitespace-pre"
+                spellCheck={false}
+              />
 
-          {/* Interactive Canvas Surface (deep #000000 for terminal ASCII contrast) */}
-          <div className="rounded-xl overflow-hidden border border-[var(--border)] bg-black relative">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <label className="space-y-1 text-[var(--text-secondary)]">
+                  <span>{isHi ? 'बॉर्डर फ्रेम' : 'Border Frame'}</span>
+                  <select
+                    value={pasteFrame}
+                    onChange={(e) => setPasteFrame(e.target.value as AsciiFrameStyle)}
+                    className="ui-input w-full px-2.5 py-1.5 text-xs rounded-lg cursor-pointer"
+                  >
+                    {FRAME_OPTIONS.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {isHi ? f.labelHi : f.labelEn}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="space-y-1 text-[var(--text-secondary)]">
+                  <span>{isHi ? 'फ्रेम हेडिंग (वैकल्पिक)' : 'Frame Title (optional)'}</span>
+                  <input
+                    type="text"
+                    value={pasteTitle}
+                    onChange={(e) => setPasteTitle(e.target.value)}
+                    placeholder="KALI LINUX / TERMUX"
+                    maxLength={28}
+                    className="ui-input w-full px-2.5 py-1.5 text-xs font-mono rounded-lg"
+                  />
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <label className="space-y-1 text-[var(--text-secondary)]">
+                  <span>{isHi ? 'नीचे वॉटरमार्क टेक्स्ट' : 'Watermark Footer Tag'}</span>
+                  <input
+                    type="text"
+                    value={pasteWatermarkTag}
+                    onChange={(e) => setPasteWatermarkTag(e.target.value)}
+                    placeholder="by @Anmol / Termux"
+                    maxLength={32}
+                    className="ui-input w-full px-2.5 py-1.5 text-xs font-mono rounded-lg"
+                  />
+                </label>
+                <label className="space-y-1 text-[var(--text-secondary)] tabular-nums">
+                  <span className="flex justify-between">
+                    <span>{isHi ? 'अधिकतम चौड़ाई' : 'Max Width'}</span>
+                    <span>{pasteMaxW} cols</span>
+                  </span>
+                  <input
+                    type="range"
+                    min={24}
+                    max={110}
+                    value={pasteMaxW}
+                    onChange={(e) => setPasteMaxW(Number(e.target.value))}
+                    className="w-full cursor-pointer"
+                  />
+                </label>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <div className="flex flex-wrap items-center gap-3 text-[11px] text-[var(--text-secondary)]">
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={pasteStripAnsi}
+                      onChange={(e) => setPasteStripAnsi(e.target.checked)}
+                    />
+                    <span>{isHi ? 'ANSI साफ़ करें' : 'Strip ANSI'}</span>
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={pasteTrim}
+                      onChange={(e) => setPasteTrim(e.target.checked)}
+                    />
+                    <span>{isHi ? 'किनारे काटें' : 'Trim Edges'}</span>
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={pasteFlipH}
+                      onChange={(e) => setPasteFlipH(e.target.checked)}
+                    />
+                    <span>{isHi ? 'पलटें (Flip)' : 'Flip H'}</span>
+                  </label>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleSendPasteToCanvas}
+                  disabled={!rawPaste.trim()}
+                  className="ui-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg disabled:opacity-40 cursor-pointer whitespace-nowrap"
+                >
+                  <ArrowRightToLine className="w-3.5 h-3.5" />
+                  {isHi ? 'कैनवास पर भेजें' : 'Send to Canvas'}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Live Canvas (always visible so users can watch logos/drawings/photos live) */}
+          <div
+            className={`rounded-xl overflow-hidden border border-[var(--border)] bg-black relative ${
+              mode === 'paste' ? 'hidden' : 'block'
+            }`}
+          >
             <canvas
               ref={canvasRef}
               width={CANVAS_W}
@@ -617,16 +1229,16 @@ export const PictureStudioCard: React.FC<PictureStudioCardProps> = ({
               className="w-full h-auto block cursor-crosshair touch-none select-none"
             />
             {!hasContent && (
-              <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-neutral-400 text-center px-4">
+              <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-[#A3A3A3] text-center px-4">
                 {isHi
-                  ? 'यहाँ माउस या उंगली से चित्र बनाएँ, या ऊपर से फ़ोटो अपलोड करें'
-                  : 'Draw here with mouse or touch, or upload a photo above'}
+                  ? 'यहाँ माउस/उंगली से चित्र बनाएँ, ऊपर से फ़ोटो अपलोड करें या Kali/Termux लोगो चुनें'
+                  : 'Draw here, upload a photo above, or pick a Kali / Termux logo'}
               </div>
             )}
           </div>
 
           {/* Conditional Text / Symbol Stamp Controls */}
-          {(tool === 'text' || tool === 'symbol') && (
+          {mode === 'canvas' && (tool === 'text' || tool === 'symbol') && (
             <div className="flex flex-wrap items-center gap-3 pt-1 text-xs">
               {tool === 'text' ? (
                 <input
@@ -649,8 +1261,8 @@ export const PictureStudioCard: React.FC<PictureStudioCardProps> = ({
                         onClick={() => setStampSymbol(sym)}
                         className={`w-8 h-8 rounded-lg border text-sm font-mono cursor-pointer transition-colors ${
                           active
-                            ? 'bg-[var(--ui-active-bg)] text-[var(--ui-active-text)] border-[var(--ui-text)]'
-                            : 'bg-transparent text-[var(--ui-muted)] border-[var(--ui-border)] hover:bg-[var(--ui-surface-2)]'
+                            ? 'bg-[var(--surface-hover)] text-[var(--text-primary)] border-[var(--accent)]'
+                            : 'bg-transparent text-[var(--text-secondary)] border-[var(--border)] hover:bg-[var(--surface-hover)]'
                         }`}
                       >
                         {sym}
@@ -659,7 +1271,7 @@ export const PictureStudioCard: React.FC<PictureStudioCardProps> = ({
                   })}
                 </div>
               )}
-              <label className="flex items-center gap-2 text-[var(--ui-muted)] shrink-0 tabular-nums">
+              <label className="flex items-center gap-2 text-[var(--text-secondary)] shrink-0 tabular-nums">
                 <span>
                   {isHi ? 'साइज़' : 'Size'}: {stampSize}px
                 </span>
@@ -672,25 +1284,20 @@ export const PictureStudioCard: React.FC<PictureStudioCardProps> = ({
                   className="w-24 cursor-pointer"
                 />
               </label>
-              <span className="text-[var(--ui-subtle)] w-full sm:w-auto">
-                {isHi
-                  ? 'कैनवास पर कहीं भी क्लिक करके चिपकाएँ'
-                  : 'Click anywhere on canvas to stamp'}
-              </span>
             </div>
           )}
         </div>
 
-        {/* Right: Color, Brush, Filters & ASCII Output Controls */}
+        {/* Right: Color, Brush, Clarity Filters & HD Output Modes */}
         <div className="lg:col-span-5 space-y-4">
           {/* Brush Color & Size */}
-          <div className="space-y-2.5 pb-4 border-b border-[var(--ui-border)]">
-            <div className="flex items-center justify-between text-xs font-medium text-[var(--ui-text)]">
+          <div className="space-y-2.5 pb-4 border-b border-[var(--border)]">
+            <div className="flex items-center justify-between text-xs font-medium text-[var(--text-primary)]">
               <span className="inline-flex items-center gap-1.5">
-                <Palette className="w-3.5 h-3.5 text-[var(--ui-muted)]" />
+                <Palette className="w-3.5 h-3.5 text-[var(--text-secondary)]" />
                 {isHi ? 'रंग व ब्रश साइज़' : 'Color & Brush Size'}
               </span>
-              <span className="font-mono text-[var(--ui-muted)] tabular-nums">
+              <span className="font-mono text-[var(--text-secondary)] tabular-nums">
                 {brushSize}px
               </span>
             </div>
@@ -706,7 +1313,7 @@ export const PictureStudioCard: React.FC<PictureStudioCardProps> = ({
                   aria-label={`Color ${hex}`}
                   className={`w-6 h-6 rounded-full cursor-pointer border border-black/20 dark:border-white/25 ${
                     brushColor === hex
-                      ? 'ring-2 ring-[var(--ui-text)] ring-offset-2 ring-offset-[var(--ui-surface)]'
+                      ? 'ring-2 ring-[var(--accent)] ring-offset-2 ring-offset-[var(--surface)]'
                       : ''
                   }`}
                   style={{ backgroundColor: hex }}
@@ -733,70 +1340,167 @@ export const PictureStudioCard: React.FC<PictureStudioCardProps> = ({
             />
           </div>
 
-          {/* Real-Time Image Filters */}
-          <div className="space-y-2.5 pb-4 border-b border-[var(--ui-border)]">
+          {/* HD Output Style Selector */}
+          <div className="space-y-2.5 pb-4 border-b border-[var(--border)]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-[var(--text-primary)]">
+                {isHi ? 'HD क्लैरिटी स्टाइल (8 मोड)' : 'HD Clarity Style (8 Modes)'}
+              </span>
+              <button
+                type="button"
+                onClick={() => onChange({ asciiColorMode: !config.asciiColorMode })}
+                className={`px-2.5 py-1 text-[11px] font-medium rounded-lg border cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
+                  config.asciiColorMode
+                    ? 'bg-[var(--surface-hover)] text-[var(--text-primary)] border-[var(--accent)]'
+                    : 'bg-transparent text-[var(--text-secondary)] border-[var(--border)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                {config.asciiColorMode
+                  ? isHi
+                    ? 'रंगीन: चालू'
+                    : 'Color: ON'
+                  : isHi
+                  ? 'मोनोक्रोम'
+                  : 'Monochrome'}
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-1.5">
+              {CHARSET_OPTIONS.map((opt) => {
+                const active = config.asciiCharset === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => onChange({ asciiCharset: opt.id, asciiArtSource: 'canvas' })}
+                    className={`px-2.5 py-1.5 text-left rounded-lg border cursor-pointer transition-colors ${
+                      active
+                        ? 'bg-[var(--surface-hover)] text-[var(--text-primary)] border-[var(--accent)]'
+                        : 'bg-transparent text-[var(--text-secondary)] border-[var(--border)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)]'
+                    }`}
+                  >
+                    <div className="text-xs font-mono font-semibold whitespace-nowrap truncate">
+                      {isHi ? opt.labelHi : opt.labelEn}
+                    </div>
+                    <div className="text-[10px] opacity-75 truncate">
+                      {isHi ? opt.hintHi : opt.hintEn}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <label className="block space-y-1 text-[11px] text-[var(--text-secondary)] tabular-nums pt-1">
+              <span className="flex justify-between">
+                <span>
+                  {isHi ? 'रिज़ॉल्यूशन / चौड़ाई (कॉलम)' : 'HD Resolution / Width (cols)'}
+                </span>
+                <span className="font-mono text-[var(--text-primary)]">{config.asciiWidth}</span>
+              </span>
+              <input
+                type="range"
+                min={20}
+                max={100}
+                step={2}
+                value={config.asciiWidth}
+                onChange={(e) => onChange({ asciiWidth: Number(e.target.value) })}
+                className="w-full cursor-pointer"
+              />
+            </label>
+          </div>
+
+          {/* Sharpness, Brightness, Contrast & Dithering */}
+          <div className="space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-[var(--ui-text)]">
-                {isHi
-                  ? 'फ़िल्टर (ब्राइटनेस / कॉन्ट्रास्ट / इनवर्ट)'
-                  : 'Filters (Brightness / Contrast / Invert)'}
+              <span className="text-xs font-medium text-[var(--text-primary)]">
+                {isHi ? 'शार्पनेस व फ़िल्टर' : 'Sharpness & Filters'}
               </span>
               <button
                 type="button"
                 onClick={() =>
                   onChange({
                     asciiBrightness: 0,
-                    asciiContrast: 10,
+                    asciiContrast: 14,
+                    asciiSharpness: 45,
+                    asciiDither: true,
                     asciiInvert: false,
                     asciiGrayscale: false,
                   })
                 }
-                className="inline-flex items-center gap-1 text-[11px] text-[var(--ui-muted)] hover:text-[var(--ui-text)] cursor-pointer"
+                className="inline-flex items-center gap-1 text-[11px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
               >
                 <RotateCcw className="w-3 h-3" />
                 {isHi ? 'रीसेट' : 'Reset'}
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 text-[11px] text-[var(--ui-muted)] tabular-nums">
-              <label className="space-y-1">
+            <div className="space-y-2 text-[11px] text-[var(--text-secondary)] tabular-nums">
+              <label className="block space-y-1">
                 <span className="flex justify-between">
-                  <span>{isHi ? 'ब्राइटनेस' : 'Brightness'}</span>
-                  <span>{config.asciiBrightness}</span>
+                  <span>{isHi ? 'शार्पनेस (साफ़ किनारा)' : 'Sharpness (Crisp Edges)'}</span>
+                  <span>{config.asciiSharpness}%</span>
                 </span>
                 <input
                   type="range"
-                  min={-80}
-                  max={80}
-                  value={config.asciiBrightness}
-                  onChange={(e) => onChange({ asciiBrightness: Number(e.target.value) })}
+                  min={0}
+                  max={100}
+                  value={config.asciiSharpness}
+                  onChange={(e) => onChange({ asciiSharpness: Number(e.target.value) })}
                   className="w-full cursor-pointer"
                 />
               </label>
-              <label className="space-y-1">
-                <span className="flex justify-between">
-                  <span>{isHi ? 'कॉन्ट्रास्ट' : 'Contrast'}</span>
-                  <span>{config.asciiContrast}</span>
-                </span>
-                <input
-                  type="range"
-                  min={-60}
-                  max={80}
-                  value={config.asciiContrast}
-                  onChange={(e) => onChange({ asciiContrast: Number(e.target.value) })}
-                  className="w-full cursor-pointer"
-                />
-              </label>
+
+              <div className="grid grid-cols-2 gap-3">
+                <label className="space-y-1">
+                  <span className="flex justify-between">
+                    <span>{isHi ? 'ब्राइटनेस' : 'Brightness'}</span>
+                    <span>{config.asciiBrightness}</span>
+                  </span>
+                  <input
+                    type="range"
+                    min={-80}
+                    max={80}
+                    value={config.asciiBrightness}
+                    onChange={(e) => onChange({ asciiBrightness: Number(e.target.value) })}
+                    className="w-full cursor-pointer"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="flex justify-between">
+                    <span>{isHi ? 'कॉन्ट्रास्ट' : 'Contrast'}</span>
+                    <span>{config.asciiContrast}</span>
+                  </span>
+                  <input
+                    type="range"
+                    min={-60}
+                    max={80}
+                    value={config.asciiContrast}
+                    onChange={(e) => onChange({ asciiContrast: Number(e.target.value) })}
+                    className="w-full cursor-pointer"
+                  />
+                </label>
+              </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 pt-1">
+            <div className="flex flex-wrap items-center gap-1.5 pt-1">
+              <button
+                type="button"
+                onClick={() => onChange({ asciiDither: !config.asciiDither })}
+                className={`px-2.5 py-1 text-xs rounded-lg border cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
+                  config.asciiDither
+                    ? 'bg-[var(--surface-hover)] text-[var(--text-primary)] border-[var(--accent)] font-medium'
+                    : 'bg-transparent text-[var(--text-secondary)] border-[var(--border)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                {isHi ? 'HD डिदर' : 'HD Dither'}
+              </button>
               <button
                 type="button"
                 onClick={() => onChange({ asciiInvert: !config.asciiInvert })}
                 className={`px-2.5 py-1 text-xs rounded-lg border cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
                   config.asciiInvert
-                    ? 'bg-[var(--ui-active-bg)] text-[var(--ui-active-text)] border-[var(--ui-text)] font-medium'
-                    : 'bg-transparent text-[var(--ui-muted)] border-[var(--ui-border)] hover:text-[var(--ui-text)]'
+                    ? 'bg-[var(--surface-hover)] text-[var(--text-primary)] border-[var(--accent)] font-medium'
+                    : 'bg-transparent text-[var(--text-secondary)] border-[var(--border)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 {isHi ? 'इनवर्ट' : 'Invert'}
@@ -806,89 +1510,29 @@ export const PictureStudioCard: React.FC<PictureStudioCardProps> = ({
                 onClick={() => onChange({ asciiGrayscale: !config.asciiGrayscale })}
                 className={`px-2.5 py-1 text-xs rounded-lg border cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
                   config.asciiGrayscale
-                    ? 'bg-[var(--ui-active-bg)] text-[var(--ui-active-text)] border-[var(--ui-text)] font-medium'
-                    : 'bg-transparent text-[var(--ui-muted)] border-[var(--ui-border)] hover:text-[var(--ui-text)]'
+                    ? 'bg-[var(--surface-hover)] text-[var(--text-primary)] border-[var(--accent)] font-medium'
+                    : 'bg-transparent text-[var(--text-secondary)] border-[var(--border)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 {isHi ? 'ब्लैक एंड व्हाइट' : 'Grayscale'}
               </button>
             </div>
-          </div>
-
-          {/* ASCII Output Format & TrueColor Mode */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-[var(--ui-text)]">
-                {isHi ? 'ASCII आउटपुट स्टाइल' : 'ASCII Output Style'}
-              </span>
-              <button
-                type="button"
-                onClick={() => onChange({ asciiColorMode: !config.asciiColorMode })}
-                className={`px-2.5 py-1 text-xs font-medium rounded-lg border cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
-                  config.asciiColorMode
-                    ? 'bg-[var(--ui-active-bg)] text-[var(--ui-active-text)] border-[var(--ui-text)]'
-                    : 'bg-transparent text-[var(--ui-muted)] border-[var(--ui-border)] hover:text-[var(--ui-text)]'
-                }`}
-              >
-                {config.asciiColorMode
-                  ? isHi
-                    ? 'रंगीन मोड चालू'
-                    : 'Color Mode: ON'
-                  : isHi
-                  ? 'मोनोक्रोम मोड'
-                  : 'Monochrome Mode'}
-              </button>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-1.5">
-              {CHARSET_OPTIONS.map((opt) => {
-                const active = config.asciiCharset === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => onChange({ asciiCharset: opt.id })}
-                    className={`px-2.5 py-1.5 text-xs font-mono rounded-lg border cursor-pointer transition-colors whitespace-nowrap ${
-                      active
-                        ? 'bg-[var(--ui-active-bg)] text-[var(--ui-active-text)] border-[var(--ui-text)] font-semibold'
-                        : 'bg-transparent text-[var(--ui-muted)] border-[var(--ui-border)] hover:text-[var(--ui-text)] hover:bg-[var(--ui-surface-2)]'
-                    }`}
-                  >
-                    {isHi ? opt.labelHi : opt.labelEn}
-                  </button>
-                );
-              })}
-            </div>
-
-            <label className="block space-y-1 text-[11px] text-[var(--ui-muted)] tabular-nums">
-              <span className="flex justify-between">
-                <span>
-                  {isHi ? 'टर्मिनल चौड़ाई (कॉलम)' : 'Terminal ASCII Width (cols)'}
-                </span>
-                <span>{config.asciiWidth}</span>
-              </span>
-              <input
-                type="range"
-                min={20}
-                max={68}
-                value={config.asciiWidth}
-                onChange={(e) => onChange({ asciiWidth: Number(e.target.value) })}
-                className="w-full cursor-pointer"
-              />
-            </label>
 
             {config.customAsciiArt.length > 0 && (
-              <div className="flex items-center justify-between gap-2 pt-1 text-xs">
-                <span className="text-[var(--ui-muted)] truncate">
+              <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border)] text-xs">
+                <span className="text-[var(--text-secondary)] truncate">
                   {config.asciiFileName
                     ? `${isHi ? 'लागू:' : 'Active:'} ${config.asciiFileName}`
                     : isHi
-                    ? 'आपकी ड्रॉइंग टर्मिनल पर लागू है'
-                    : 'Custom drawing applied to terminal'}
+                    ? 'आपकी डिज़ाइन टर्मिनल पर लागू है'
+                    : 'Custom artwork active in terminal'}
                 </span>
                 <button
                   type="button"
-                  onClick={handleClearCanvas}
+                  onClick={() => {
+                    setRawPaste('');
+                    handleClearCanvas();
+                  }}
                   className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline font-medium whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   {isHi ? 'हटाएँ' : 'Remove'}

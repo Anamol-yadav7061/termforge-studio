@@ -785,12 +785,30 @@ export const LiveTerminalPreview: React.FC<LiveTerminalPreviewProps> = ({
 
           {config.customAsciiArt.length > 0 ? (
             config.asciiColorMode && config.customAsciiColorRows.length > 0 ? (
-              <pre className="text-[7px] sm:text-[8.5px] leading-[1.08] mb-3 select-none font-bold overflow-x-auto">
+              <pre
+                className={`mb-3 select-none overflow-x-auto whitespace-pre ${
+                  config.asciiCharset === 'halfblock'
+                    ? 'text-[5.5px] sm:text-[7px] leading-[1.0] tracking-normal'
+                    : config.asciiCharset === 'braille'
+                      ? 'text-[6.5px] sm:text-[8px] leading-[1.02] tracking-normal'
+                      : 'text-[6px] sm:text-[7.5px] leading-[1.08] font-bold'
+                }`}
+              >
                 {config.customAsciiColorRows.map((row, ri) => (
                   <div key={ri}>
                     {row.map((cell, ci) =>
                       cell.ch === ' ' ? (
                         <span key={ci}> </span>
+                      ) : cell.bgR !== undefined && cell.bgG !== undefined && cell.bgB !== undefined ? (
+                        <span
+                          key={ci}
+                          style={{
+                            color: `rgb(${cell.r},${cell.g},${cell.b})`,
+                            backgroundColor: `rgb(${cell.bgR},${cell.bgG},${cell.bgB})`,
+                          }}
+                        >
+                          {cell.ch}
+                        </span>
                       ) : (
                         <span key={ci} style={{ color: `rgb(${cell.r},${cell.g},${cell.b})` }}>
                           {cell.ch}
@@ -801,7 +819,13 @@ export const LiveTerminalPreview: React.FC<LiveTerminalPreviewProps> = ({
                 ))}
               </pre>
             ) : (
-              <pre className="text-[7px] sm:text-[8.5px] leading-[1.08] mb-3 select-none font-bold overflow-x-auto">
+              <pre
+                className={`mb-3 select-none overflow-x-auto whitespace-pre font-bold ${
+                  config.asciiCharset === 'braille'
+                    ? 'text-[6.5px] sm:text-[8px] leading-[1.02]'
+                    : 'text-[6px] sm:text-[8px] leading-[1.1]'
+                }`}
+              >
                 {config.customAsciiArt.map((line, i) => (
                   <div
                     key={i}
