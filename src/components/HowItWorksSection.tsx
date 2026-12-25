@@ -124,7 +124,7 @@ export const HowItWorksSection: React.FC<HowItWorksSectionProps> = ({
       {/* Live Animated Walkthrough SVG */}
       <div className="rounded-xl overflow-hidden border border-[#1f2533] bg-[#050608]">
         <img
-          src="/docs/workflow-demo.svg"
+          src={`${import.meta.env.BASE_URL}docs/workflow-demo.svg`}
           alt={isHi ? 'TermForge Studio एनिमेटेड डेमो' : 'TermForge Studio Animated Workflow Demo'}
           className="w-full h-auto block"
           loading="lazy"

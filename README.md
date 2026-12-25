@@ -19,6 +19,9 @@
 <br />
 
 <div align="center">
+  <a href="https://anamol-yadav7061.github.io/termforge-studio/">
+    <img src="https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-10b981?style=flat-square&logo=githubpages&logoColor=white" alt="Live Demo" />
+  </a>
   <a href="https://github.com/Anamol-yadav7061">
     <img src="https://img.shields.io/badge/GitHub-Anamol--yadav7061-0e1117?style=flat-square&logo=github&logoColor=white" alt="GitHub" />
   </a>
