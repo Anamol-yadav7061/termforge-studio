@@ -25,6 +25,7 @@ import { ThemeGrid } from './components/ThemeGrid';
 import { RepoExplorer } from './components/RepoExplorer';
 import { ProfileReadmeBuilder } from './components/ProfileReadmeBuilder';
 import { PictureStudioCard } from './components/PictureStudioCard';
+import { AsciiParticleArt } from './components/AsciiParticleArt';
 import { HowItWorksSection } from './components/HowItWorksSection';
 import {
   AboutSection,
@@ -510,6 +511,9 @@ export default function App() {
             config={config}
             onChange={updateConfig}
           />
+
+          {/* ASCII Particle Art (Photo / Video / GIF with Flying-Particle Intro) */}
+          <AsciiParticleArt lang={lang} />
 
           {studioTab === 'builder' && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
